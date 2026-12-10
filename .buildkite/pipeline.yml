@@ -8,6 +8,11 @@
 # pipeline into the production release path.
 
 steps:
+  - label: ":closed_lock_with_key: Gitleaks"
+    command: gitleaks
+    agents:
+      queue: linter
+
   - label: ":mac: Build & Sign Desktop App"
     command: .buildkite/commands/build-and-sign.sh
     agents:
