@@ -1,13 +1,15 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { BrowserWindow, Notification, clipboard } from 'electron';
+import { BrowserWindow, Notification, clipboard, shell } from 'electron';
+import log from 'electron-log';
 import { TokenExtractor } from '../auth/token-extractor';
 import { TokenStore } from '../auth/token-store';
 import { CONFIG } from '../../shared/config';
 import {
 	Uploader,
 	buildStreamUrl,
+	openStreamInBrowser,
 	buildUploadSuccessBody,
 	buildUploadMetadata,
 	getMimeType,
@@ -264,6 +266,7 @@ describe('Uploader success flow', () => {
 		const win = { isDestroyed, loadURL } as unknown as BrowserWindow;
 		const tokenExtractor = { getToken: jest.fn().mockResolvedValue('token') } as unknown as TokenExtractor;
 		uploader = new Uploader(tokenExtractor, win, showWindow);
+		(shell.openExternal as jest.Mock).mockReset();
 	});
 
 	afterEach(() => {
@@ -296,22 +299,40 @@ describe('Uploader success flow', () => {
 		expect(clipboard.writeText).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
 	});
 
-	it('opens the stream when the notification is clicked', async () => {
+	it('opens the stream in the browser when the notification is clicked', async () => {
 		await uploader.upload(filePath, true);
-		expect(showWindow).not.toHaveBeenCalled();
 
 		notificationHandlers.click();
 
-		expect(showWindow).toHaveBeenCalledTimes(1);
-		expect(loadURL).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
+		expect(shell.openExternal).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
+		expect(showWindow).not.toHaveBeenCalled();
+		expect(loadURL).not.toHaveBeenCalled();
+	});
+});
+
+describe('openStreamInBrowser', () => {
+	beforeEach(() => {
+		(shell.openExternal as jest.Mock).mockReset();
+		(log.warn as jest.Mock).mockClear();
 	});
 
-	it('does not load the stream if the window was closed before the click', async () => {
-		await uploader.upload(filePath, true);
-		isDestroyed.mockReturnValue(true);
+	it('opens the URL with the default browser', async () => {
+		(shell.openExternal as jest.Mock).mockResolvedValue(undefined);
 
-		notificationHandlers.click();
+		await openStreamInBrowser('https://cloudup.test/sAbC123');
 
-		expect(loadURL).not.toHaveBeenCalled();
+		expect(shell.openExternal).toHaveBeenCalledWith('https://cloudup.test/sAbC123');
+		expect(log.warn).not.toHaveBeenCalled();
+	});
+
+	it('logs instead of throwing when the browser cannot be opened', async () => {
+		(shell.openExternal as jest.Mock).mockRejectedValue(new Error('no handler'));
+
+		await expect(openStreamInBrowser('https://cloudup.test/sAbC123')).resolves.toBeUndefined();
+
+		expect(log.warn).toHaveBeenCalledWith('Failed to open stream in browser', {
+			url: 'https://cloudup.test/sAbC123',
+			error: 'no handler',
+		});
 	});
 });

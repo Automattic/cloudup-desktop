@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, net } from 'electron';
+import { BrowserWindow, clipboard, net, shell } from 'electron';
 import * as fs from 'fs';
 import { showNotification } from '../notifications';
 import * as path from 'path';
@@ -121,6 +121,20 @@ export function buildUploadSuccessBody(count: number): string {
 	return count === 1
 		? 'Your file was uploaded to Cloudup. Click to open.'
 		: `${count} files were uploaded to Cloudup. Click to open.`;
+}
+
+/**
+ * Opens a stream in the default browser. Clicking a notification doesn't
+ * activate this menu-bar app, so showing the popup window from there makes it
+ * lose focus and hide again at once; a full browser tab is also the natural
+ * place to view what was just shared.
+ */
+export async function openStreamInBrowser(streamUrl: string): Promise<void> {
+	try {
+		await shell.openExternal(streamUrl);
+	} catch (err) {
+		log.warn('Failed to open stream in browser', { url: streamUrl, error: (err as Error).message });
+	}
 }
 
 export class Uploader {
@@ -962,12 +976,7 @@ export class Uploader {
 				title: 'Uploaded — link copied',
 				body: buildUploadSuccessBody(count),
 			},
-			() => {
-				this.showWindow();
-				if (this.isWindowAlive()) {
-					this.win.loadURL(streamUrl);
-				}
-			}
+			() => void openStreamInBrowser(streamUrl)
 		);
 	}
 
