@@ -1,4 +1,4 @@
-import { isTrustedDomain, isAppUrl, CONFIG, ENV } from './config';
+import { isTrustedDomain, isAppUrl, resolveEnv, CONFIG, ENV } from './config';
 
 describe('ENV and CONFIG', () => {
 	it('resolves to development in test environment', () => {
@@ -13,6 +13,33 @@ describe('ENV and CONFIG', () => {
 
 	it('has fallback upload limit', () => {
 		expect(CONFIG.fallbackUploadLimit).toBe(200_000_000);
+	});
+});
+
+describe('resolveEnv', () => {
+	it('defaults to production when nothing is set', () => {
+		expect(resolveEnv(undefined, undefined)).toBe('production');
+	});
+
+	it('uses the baked-in build env when no runtime override is set', () => {
+		expect(resolveEnv(undefined, 'staging')).toBe('staging');
+	});
+
+	it('lets a runtime CLOUDUP_ENV override the baked-in build env', () => {
+		expect(resolveEnv('staging', 'production')).toBe('staging');
+		expect(resolveEnv('development', 'production')).toBe('development');
+		expect(resolveEnv('production', 'staging')).toBe('production');
+	});
+
+	it('ignores invalid runtime values and falls back to the baked-in env', () => {
+		expect(resolveEnv('stage', 'staging')).toBe('staging');
+		expect(resolveEnv('', 'staging')).toBe('staging');
+		expect(resolveEnv('toString', 'staging')).toBe('staging');
+	});
+
+	it('ignores an invalid baked-in env', () => {
+		expect(resolveEnv(undefined, 'bogus')).toBe('production');
+		expect(resolveEnv('staging', 'bogus')).toBe('staging');
 	});
 });
 

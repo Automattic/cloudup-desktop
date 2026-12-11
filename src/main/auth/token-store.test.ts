@@ -5,9 +5,11 @@
  */
 const store: Record<string, string> = {};
 let storeInstance: { get: jest.Mock; set: jest.Mock; delete: jest.Mock };
+let storeOptions: { name?: string } | undefined;
 jest.mock('electron-store', () => ({
 	__esModule: true,
-	default: jest.fn(function (this: unknown) {
+	default: jest.fn(function (this: unknown, options: { name?: string }) {
+		storeOptions = options;
 		storeInstance = {
 			get: jest.fn((k: string) => store[k]),
 			set: jest.fn((k: string, v: string) => {
@@ -45,6 +47,10 @@ beforeEach(() => {
 });
 
 describe('TokenStore', () => {
+	it('namespaces the store per environment', () => {
+		expect(storeOptions?.name).toBe('cloudup-auth-development');
+	});
+
 	it('load returns null when nothing saved', () => {
 		expect(TokenStore.load()).toBe(null);
 		expect(mockLog.debug).not.toHaveBeenCalledWith('Token loaded from storage');

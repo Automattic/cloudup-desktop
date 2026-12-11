@@ -27,7 +27,7 @@ For architecture details and implementation notes, see `docs/plans/webview-deskt
 
 ```bash
 npm install
-npm run stage   # build and run against staging
+npm run prod    # build and run against production (cloudup.com)
 ```
 
 For local development against `cloudup.test`, the [cloudup-mono](https://github.com/Automattic/cloudup-mono) dev stack must be running (`make up && make cloudup-js:build` there), then `npm run dev` here.
@@ -105,6 +105,14 @@ The app uses the `CLOUDUP_ENV` environment variable (at dev time) or a baked-in 
 | `development` | https://cloudup.test | https://api.cloudup.test |
 | `staging` | https://stage-cloudup.com | https://api.stage-cloudup.com |
 | `production` (default) | https://cloudup.com | https://api.cloudup.com |
+
+At runtime, a valid `CLOUDUP_ENV` takes precedence over the baked-in value, so any build, including a packaged production one, can be pointed at another backend without a UI:
+
+```bash
+CLOUDUP_ENV=staging /Applications/Cloudup.app/Contents/MacOS/Cloudup
+```
+
+Invalid values are ignored. The webview session and the stored auth token are kept separately for each environment, so switching back and forth doesn't mix logins.
 
 ## Project Structure
 

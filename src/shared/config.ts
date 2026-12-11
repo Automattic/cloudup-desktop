@@ -37,26 +37,37 @@ const ENVIRONMENTS: Record<string, EnvironmentConfig> = {
 
 export type Environment = 'development' | 'staging' | 'production';
 
-function resolveEnv(): Environment {
-	if (typeof __dirname !== 'undefined') {
-		try {
-			const path = require('path');
-			const fs = require('fs');
-			const buildEnvPath = path.join(__dirname, 'build-env.json');
-			if (fs.existsSync(buildEnvPath)) {
-				const data = JSON.parse(fs.readFileSync(buildEnvPath, 'utf8'));
-				if (data.env && ENVIRONMENTS[data.env as Environment]) {
-					return data.env as Environment;
-				}
-			}
-		} catch {
-			// ignore
-		}
-	}
-	return (process.env.CLOUDUP_ENV as Environment) || 'production';
+function isEnvironment(value: unknown): value is Environment {
+	return Object.prototype.hasOwnProperty.call(ENVIRONMENTS, value as string);
 }
 
-export const ENV: Environment = resolveEnv();
+function readBakedEnv(): string | undefined {
+	try {
+		const path = require('path');
+		const fs = require('fs');
+		const buildEnvPath = path.join(__dirname, 'build-env.json');
+		if (fs.existsSync(buildEnvPath)) {
+			return JSON.parse(fs.readFileSync(buildEnvPath, 'utf8')).env;
+		}
+	} catch {
+		// ignore
+	}
+	return undefined;
+}
+
+/**
+ * Picks the backend environment. A valid CLOUDUP_ENV at runtime wins, so any
+ * build (including a packaged production one) can be pointed at staging or
+ * cloudup.test without a UI; otherwise the value baked into build-env.json at
+ * build time is used; otherwise production.
+ */
+export function resolveEnv(runtimeEnv: string | undefined, bakedEnv: string | undefined): Environment {
+	if (isEnvironment(runtimeEnv)) return runtimeEnv;
+	if (isEnvironment(bakedEnv)) return bakedEnv;
+	return 'production';
+}
+
+export const ENV: Environment = resolveEnv(process.env.CLOUDUP_ENV, readBakedEnv());
 export const CONFIG: EnvironmentConfig = ENVIRONMENTS[ENV];
 
 /**
