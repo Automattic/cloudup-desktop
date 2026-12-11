@@ -1,5 +1,6 @@
-import { Notification, BrowserWindow, net } from 'electron';
+import { BrowserWindow, clipboard, net, shell } from 'electron';
 import * as fs from 'fs';
+import { showNotification } from '../notifications';
 import * as path from 'path';
 import * as https from 'https';
 import * as http from 'http';
@@ -109,6 +110,31 @@ export function buildUploadMetadata(
 		type: getMimeType(filePath),
 		screenshot: isScreenshot,
 	};
+}
+
+/** Public URL of a stream, i.e. the link a user would paste to share an upload. */
+export function buildStreamUrl(streamId: string): string {
+	return `${CONFIG.webAppUrl}/${streamId}`;
+}
+
+export function buildUploadSuccessBody(count: number): string {
+	return count === 1
+		? 'Your file was uploaded to Cloudup. Click to open.'
+		: `${count} files were uploaded to Cloudup. Click to open.`;
+}
+
+/**
+ * Opens a stream in the default browser. Clicking a notification doesn't
+ * activate this menu-bar app, so showing the popup window from there makes it
+ * lose focus and hide again at once; a full browser tab is also the natural
+ * place to view what was just shared.
+ */
+export async function openStreamInBrowser(streamUrl: string): Promise<void> {
+	try {
+		await shell.openExternal(streamUrl);
+	} catch (err) {
+		log.warn('Failed to open stream in browser', { url: streamUrl, error: (err as Error).message });
+	}
 }
 
 export class Uploader {
@@ -237,7 +263,13 @@ export class Uploader {
 		this.batchRunning = true;
 		try {
 			this.onUploadStarted?.();
-			this.showWindow(); // Show webview so user can see upload progress
+			// Screenshots are capture-then-paste: upload silently in the background
+			// and copy the link, rather than pulling the window in front of whatever
+			// the user is doing. Other uploads (tray drop, file dialog) are explicit
+			// actions, so show the webview for progress.
+			if (!isScreenshot) {
+				this.showWindow();
+			}
 
 			const result = await this.doUploadMultiple(validFiles, isScreenshot);
 
@@ -882,10 +914,10 @@ export class Uploader {
 	}
 
 	private showLoginRequired(): void {
-		new Notification({
+		showNotification({
 			title: 'Login Required',
 			body: 'Please log in to upload files',
-		}).show();
+		});
 		this.showWindow();
 		if (this.isWindowAlive()) {
 			setShowingOfflinePage(false);
@@ -894,17 +926,17 @@ export class Uploader {
 	}
 
 	private showOfflineNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'You\'re Offline',
 			body: 'Cannot upload while offline. Please try again when connected.',
-		}).show();
+		});
 	}
 
 	private showItemLimitReachedNotification(current: number, max: number): void {
-		new Notification({
+		showNotification({
 			title: 'Item Limit Reached',
 			body: `You've reached your limit of ${max.toLocaleString()} items (${current.toLocaleString()} used). Open Cloudup to manage your items.`,
-		}).show();
+		});
 	}
 
 	private showItemLimitPartialNotification(
@@ -913,41 +945,39 @@ export class Uploader {
 		current: number,
 		max: number
 	): void {
-		new Notification({
+		showNotification({
 			title: 'Item Limit',
 			body: `Only ${allowed} of ${total} files can be uploaded — you're at ${current.toLocaleString()}/${max.toLocaleString()} items.`,
-		}).show();
+		});
 	}
 
 	private showFolderNotSupportedNotification(filePaths: string[]): void {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'Folders Not Supported',
 				body: `"${filename}" is a folder — please drop individual files instead.`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Folders Not Supported',
 				body: `${count} folders were skipped — please drop individual files instead.`,
-			}).show();
+			});
 		}
 	}
 
 	private showUploadSuccessNotification(count: number, streamId: string): void {
-		const body = count === 1 ? 'Your file was uploaded to Cloudup.' : `${count} files were uploaded to Cloudup.`;
-		const notification = new Notification({
-			title: 'Upload Complete',
-			body,
-		});
-		notification.on('click', () => {
-			this.showWindow();
-			if (this.isWindowAlive()) {
-				this.win.loadURL(`${CONFIG.webAppUrl}/${streamId}`);
-			}
-		});
-		notification.show();
+		const streamUrl = buildStreamUrl(streamId);
+		// Copy the share link so the user can paste immediately after capture/drop.
+		clipboard.writeText(streamUrl);
+		showNotification(
+			{
+				title: 'Uploaded — link copied',
+				body: buildUploadSuccessBody(count),
+			},
+			() => void openStreamInBrowser(streamUrl)
+		);
 	}
 
 	private showFileTooLargeNotification(filePaths: string[], limit: number): void {
@@ -955,15 +985,15 @@ export class Uploader {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'File Too Large',
 				body: `${filename} is too large to upload (maximum ${maxSize})`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Files Too Large',
 				body: `${count} files are too large to upload (maximum ${maxSize} each)`,
-			}).show();
+			});
 		}
 	}
 
@@ -971,36 +1001,36 @@ export class Uploader {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'Upload Failed',
 				body: `Failed to upload ${filename}: ${errorMessage}`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Upload Failed',
 				body: `Failed to upload ${count} files: ${errorMessage}`,
-			}).show();
+			});
 		}
 	}
 
 	private showWebviewNotReadyNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Cloudup is Still Loading',
 			body: 'Please wait a moment and try again.',
-		}).show();
+		});
 	}
 
 	private showServerUnreachableNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Server unreachable',
 			body: 'Cannot reach Cloudup. Check your connection or VPN and try again.',
-		}).show();
+		});
 	}
 
 	private showUploadPlanInvalidNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Upload Failed',
 			body: 'Something went wrong preparing the upload. Please try again.',
-		}).show();
+		});
 	}
 }

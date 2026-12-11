@@ -1,7 +1,7 @@
 import { autoUpdater } from 'electron-updater';
-import { Notification } from 'electron';
 import log from 'electron-log';
 import { ENV } from '../shared/config';
+import { showNotification } from './notifications';
 
 let updateCheckInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -47,10 +47,10 @@ export function initAutoUpdater(): void {
 	autoUpdater.on('update-downloaded', (info) => {
 		log.info('Update downloaded', { version: info.version });
 
-		new Notification({
+		showNotification({
 			title: 'Cloudup Update Ready',
 			body: `Version ${info.version} is ready. Restart to install.`,
-		}).show();
+		});
 	});
 
 	autoUpdater.on('error', (err) => {

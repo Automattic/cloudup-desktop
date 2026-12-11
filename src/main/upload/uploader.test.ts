@@ -1,4 +1,16 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { BrowserWindow, Notification, clipboard, shell } from 'electron';
+import log from 'electron-log';
+import { TokenExtractor } from '../auth/token-extractor';
+import { TokenStore } from '../auth/token-store';
+import { CONFIG } from '../../shared/config';
 import {
+	Uploader,
+	buildStreamUrl,
+	openStreamInBrowser,
+	buildUploadSuccessBody,
 	buildUploadMetadata,
 	getMimeType,
 	isNetworkUnreachableError,
@@ -200,5 +212,127 @@ describe('runWithConcurrency', () => {
 				if (item === 2) throw new Error('fail');
 			})
 		).rejects.toThrow('fail');
+	});
+});
+
+describe('buildStreamUrl', () => {
+	it('builds the public stream URL from the web app origin', () => {
+		expect(buildStreamUrl('sAbC123')).toBe(`${CONFIG.webAppUrl}/sAbC123`);
+	});
+});
+
+describe('buildUploadSuccessBody', () => {
+	it('uses singular wording for one file', () => {
+		expect(buildUploadSuccessBody(1)).toBe('Your file was uploaded to Cloudup. Click to open.');
+	});
+
+	it('includes the count for multiple files', () => {
+		expect(buildUploadSuccessBody(3)).toBe('3 files were uploaded to Cloudup. Click to open.');
+	});
+});
+
+describe('Uploader success flow', () => {
+	let tmpDir: string;
+	let filePath: string;
+	let showWindow: jest.Mock;
+	let loadURL: jest.Mock;
+	let isDestroyed: jest.Mock;
+	let notificationHandlers: Record<string, () => void>;
+	let notificationShow: jest.Mock;
+	let uploader: Uploader;
+
+	beforeEach(() => {
+		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudup-uploader-test-'));
+		filePath = path.join(tmpDir, 'Screenshot.png');
+		fs.writeFileSync(filePath, 'png');
+
+		notificationHandlers = {};
+		notificationShow = jest.fn();
+		(Notification as unknown as jest.Mock).mockImplementation(() => ({
+			show: notificationShow,
+			on: (event: string, handler: () => void) => {
+				notificationHandlers[event] = handler;
+			},
+		}));
+
+		jest.spyOn(TokenStore, 'load').mockReturnValue(null);
+		jest
+			.spyOn(Uploader.prototype as unknown as { doUploadMultiple: () => Promise<unknown> }, 'doUploadMultiple')
+			.mockResolvedValue({ streamId: 'sAbC123', uploadedCount: 1 });
+
+		showWindow = jest.fn();
+		loadURL = jest.fn();
+		isDestroyed = jest.fn(() => false);
+		const win = { isDestroyed, loadURL } as unknown as BrowserWindow;
+		const tokenExtractor = { getToken: jest.fn().mockResolvedValue('token') } as unknown as TokenExtractor;
+		uploader = new Uploader(tokenExtractor, win, showWindow);
+		(shell.openExternal as jest.Mock).mockReset();
+	});
+
+	afterEach(() => {
+		jest.restoreAllMocks();
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	});
+
+	it('copies the stream link to the clipboard and says so', async () => {
+		await uploader.upload(filePath, true);
+
+		expect(clipboard.writeText).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
+		expect(Notification).toHaveBeenCalledWith({
+			title: 'Uploaded — link copied',
+			body: 'Your file was uploaded to Cloudup. Click to open.',
+		});
+		expect(notificationShow).toHaveBeenCalled();
+	});
+
+	it('does not open the window for screenshot uploads', async () => {
+		await uploader.upload(filePath, true);
+
+		expect(showWindow).not.toHaveBeenCalled();
+		expect(loadURL).not.toHaveBeenCalled();
+	});
+
+	it('still opens the window for non-screenshot uploads', async () => {
+		await uploader.uploadMultiple([filePath]);
+
+		expect(showWindow).toHaveBeenCalledTimes(1);
+		expect(clipboard.writeText).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
+	});
+
+	it('opens the stream in the browser when the notification is clicked', async () => {
+		await uploader.upload(filePath, true);
+
+		notificationHandlers.click();
+
+		expect(shell.openExternal).toHaveBeenCalledWith(`${CONFIG.webAppUrl}/sAbC123`);
+		expect(showWindow).not.toHaveBeenCalled();
+		expect(loadURL).not.toHaveBeenCalled();
+	});
+});
+
+describe('openStreamInBrowser', () => {
+	beforeEach(() => {
+		(shell.openExternal as jest.Mock).mockReset();
+		(log.warn as jest.Mock).mockClear();
+	});
+
+	it('opens the URL with the default browser', async () => {
+		(shell.openExternal as jest.Mock).mockResolvedValue(undefined);
+
+		await openStreamInBrowser('https://cloudup.test/sAbC123');
+
+		expect(shell.openExternal).toHaveBeenCalledWith('https://cloudup.test/sAbC123');
+		expect(log.warn).not.toHaveBeenCalled();
+	});
+
+	it('logs instead of throwing when the browser cannot be opened', async () => {
+		(shell.openExternal as jest.Mock).mockRejectedValue(new Error('no handler'));
+
+		await expect(openStreamInBrowser('https://cloudup.test/sAbC123')).resolves.toBeUndefined();
+
+		expect(log.warn).toHaveBeenCalledWith('Failed to open stream in browser', {
+			url: 'https://cloudup.test/sAbC123',
+			error: 'no handler',
+		});
 	});
 });
