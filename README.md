@@ -12,7 +12,7 @@ A native macOS menu bar app that wraps the Cloudup web app with native OS integr
 - **Native notifications** for errors (file too large, offline, server unreachable) and auto-update readiness
 - **Auto-login prompt** opens the login page on first launch if not logged in
 - **Offline detection** with a fallback page and automatic reconnection
-- **Auto-updater** checks for new versions on startup and every 4 hours (production only)
+- **Auto-updater** checks for new versions on startup and every 4 hours (production only). Currently turned off (`AUTO_UPDATE_ENABLED`) until a distribution channel is decided
 - **Preferences** via right-click tray menu: "Open at Login" and "Auto-Stream Screenshots" toggles
 
 This app was originally developed in the internal Cloudup monorepo, `cloudup-mono`, and extracted to this standalone repository in August 2026.

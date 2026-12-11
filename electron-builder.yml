@@ -38,10 +38,14 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 
-# NOTE: no `publish` target is configured on purpose. The production
-# distribution backend (Apps CDN / Releases v2 vs. a public releases repo) is
-# not yet decided; CI builds with `--publish never`. Do not add a publish
-# target until that decision is made and the update feed is tested end-to-end.
+# NOTE: publishing is explicitly disabled. The production distribution backend
+# (Apps CDN / Releases v2 vs. a public releases repo) is not yet decided; CI
+# builds with `--publish never`. `publish: null` also stops electron-builder
+# inferring GitHub Releases on this public repo and baking that into the app as
+# its update feed (app-update.yml). Do not add a publish target until that
+# decision is made and the update feed is tested end-to-end; then enable
+# AUTO_UPDATE_ENABLED in src/shared/config.ts.
+publish: null
 
 extraMetadata:
   main: dist/main/index.js

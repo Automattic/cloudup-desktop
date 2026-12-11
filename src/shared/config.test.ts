@@ -1,4 +1,4 @@
-import { isTrustedDomain, isAppUrl, resolveEnv, CONFIG, ENV } from './config';
+import { isTrustedDomain, isAppUrl, resolveEnv, AUTO_UPDATE_ENABLED, CONFIG, ENV } from './config';
 
 describe('ENV and CONFIG', () => {
 	it('resolves to development in test environment', () => {
@@ -13,6 +13,12 @@ describe('ENV and CONFIG', () => {
 
 	it('has fallback upload limit', () => {
 		expect(CONFIG.fallbackUploadLimit).toBe(200_000_000);
+	});
+});
+
+describe('AUTO_UPDATE_ENABLED', () => {
+	it('is off until a distribution channel is decided', () => {
+		expect(AUTO_UPDATE_ENABLED).toBe(false);
 	});
 });
 
