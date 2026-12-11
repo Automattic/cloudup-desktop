@@ -4,7 +4,7 @@
 
 Cloudup Desktop is an Electron menu-bar app that wraps the Cloudup web app (cloudup.com) in a webview. Native code handles OS integration only (tray, screenshot detection, drag-and-drop, upload streaming to S3); auth and upload orchestration live in the web app. See README.md for architecture.
 
-This repo was extracted from [Automattic/cloudup-mono](https://github.com/Automattic/cloudup-mono) (`apps/desktop`, August 2026). The backend services it talks to still live there.
+This repo was extracted from the internal Cloudup monorepo, `cloudup-mono` (`apps/desktop`, August 2026). The backend services it talks to still live there.
 
 ## Conventions
 
@@ -28,4 +28,4 @@ This repo was extracted from [Automattic/cloudup-mono](https://github.com/Automa
 
 ## Legacy client note
 
-A legacy Objective-C Cloudup app (bundle ID `com.cloudup.Cloudup`, updates via `updates.cloudup.com`) still exists; migrating its users to this app (bundle ID `com.automattic.cloudup`) is a separate, documented workstream — see `docs/desktop-app-update-process.md`.
+A legacy Objective-C Cloudup app (bundle ID `com.cloudup.Cloudup`, updates via `updates.cloudup.com`) still exists; migrating its users to this app (bundle ID `com.automattic.cloudup`) is a separate workstream, tracked internally.
