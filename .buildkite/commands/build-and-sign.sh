@@ -15,8 +15,8 @@ npm ci
 
 echo "--- :typescript: Build"
 # CLOUDUP_ENV controls which backend the packaged app connects to (baked into build-env.json).
-# Change to 'production' when ready for production release.
-export CLOUDUP_ENV="${CLOUDUP_ENV:-staging}"
+# Defaults to production; set CLOUDUP_ENV=staging on the build for a staging build.
+export CLOUDUP_ENV="${CLOUDUP_ENV:-production}"
 echo "CLOUDUP_ENV=${CLOUDUP_ENV}"
 npm run build
 

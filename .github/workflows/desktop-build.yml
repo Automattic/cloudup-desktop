@@ -10,7 +10,7 @@ on:
       environment:
         description: 'Target environment'
         required: true
-        default: 'staging'
+        default: 'production'
         type: choice
         options:
           - production
@@ -51,7 +51,7 @@ jobs:
 
       - name: Build and package
         env:
-          CLOUDUP_ENV: ${{ github.event.inputs.environment || 'staging' }}
+          CLOUDUP_ENV: ${{ github.event.inputs.environment || 'production' }}
         run: npm run build && npx electron-builder --mac --publish never
 
       - name: List release artifacts
@@ -60,13 +60,13 @@ jobs:
       - name: Upload DMG
         uses: actions/upload-artifact@v7
         with:
-          name: cloudup-desktop-mac-${{ github.event.inputs.environment || 'staging' }}
+          name: cloudup-desktop-mac-${{ github.event.inputs.environment || 'production' }}
           path: release/*.dmg
           retention-days: 30
 
       - name: Upload ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: cloudup-desktop-mac-zip-${{ github.event.inputs.environment || 'staging' }}
+          name: cloudup-desktop-mac-zip-${{ github.event.inputs.environment || 'production' }}
           path: release/*.zip
           retention-days: 30

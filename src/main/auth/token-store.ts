@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron';
 import Store from 'electron-store';
 import log from 'electron-log';
 import { isTokenExpired } from './token-extractor';
+import { ENV } from '../../shared/config';
 
 interface StoreSchema {
   encrypted_token: string;
@@ -10,8 +11,10 @@ interface StoreSchema {
 
 // electron-store extends Conf which has get/set/delete methods
 // TypeScript may have trouble resolving the full type chain, so we use a type assertion
+// Namespaced per environment (like the webview session partition) so a token
+// from one backend is never sent to another when switching CLOUDUP_ENV.
 const store = new Store<StoreSchema>({
-	name: 'cloudup-auth',
+	name: `cloudup-auth-${ENV}`,
 	defaults: {
 		encrypted_token: '',
 		plaintext_token: '',

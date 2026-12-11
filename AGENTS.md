@@ -21,8 +21,8 @@ This repo was extracted from the internal Cloudup monorepo, `cloudup-mono` (`app
 
 ## CI and releases
 
-- Buildkite (`.buildkite/`): staging build, signing, notarization on a8c Mac agents. Ordinary CI only — production release lanes are a future, separate structure (`.buildkite/release-pipelines/`).
-- GitHub Actions (`.github/workflows/desktop-build.yml`): lint + tests on Linux, unsigned staging build on macOS.
+- Buildkite (`.buildkite/`): production-config build (staging via `CLOUDUP_ENV=staging`), signing, notarization on a8c Mac agents. Ordinary CI only — production release lanes are a future, separate structure (`.buildkite/release-pipelines/`).
+- GitHub Actions (`.github/workflows/desktop-build.yml`): lint + tests on Linux, unsigned production-config build on macOS (staging selectable on manual runs).
 - **No production publishing**: `electron-builder.yml` deliberately has no `publish` target; the distribution backend is undecided. Do not add one, and do not publish artifacts anywhere, without an explicit decision.
 - Signing secrets are Buildkite-agent env vars only. Never commit credentials, and never write credential files inside paths that electron-builder packages (`dist/`, `assets/`).
 

@@ -2,8 +2,9 @@
 ---
 # Variables used in this pipeline are defined in `shared-pipeline-vars`, which is `source`'d before calling `buildkite-agent pipeline upload`.
 #
-# This is the ordinary CI pipeline (staging build). Production release lanes
-# (code freeze, beta, finalize, publish, hotfix) are expected to be added later
+# This is the ordinary CI pipeline (signed build against production; set
+# CLOUDUP_ENV=staging on a build to target stage-cloudup.com instead).
+# Production release lanes (code freeze, beta, finalize, publish, hotfix) are expected to be added later
 # as separate files under `.buildkite/release-pipelines/` — do not grow this
 # pipeline into the production release path.
 
@@ -19,5 +20,5 @@ steps:
       - release/*.dmg
       - release/*.zip
     env:
-      CLOUDUP_ENV: staging
+      CLOUDUP_ENV: ${CLOUDUP_ENV:-production}
       IMAGE_ID: $IMAGE_ID
