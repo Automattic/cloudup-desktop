@@ -1,11 +1,15 @@
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
-import { ENV } from '../shared/config';
+import { AUTO_UPDATE_ENABLED, ENV } from '../shared/config';
 import { showNotification } from './notifications';
 
 let updateCheckInterval: ReturnType<typeof setInterval> | null = null;
 
 export function initAutoUpdater(): void {
+	if (!AUTO_UPDATE_ENABLED) {
+		log.info('Auto-updater disabled: no distribution channel configured');
+		return;
+	}
 	// Only run auto-updater in production
 	if (ENV !== 'production') {
 		log.info('Auto-updater disabled in non-production environment');

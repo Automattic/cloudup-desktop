@@ -1,4 +1,5 @@
-jest.mock('../shared/config', () => ({ ENV: 'production' }));
+const mockConfig = { ENV: 'production', AUTO_UPDATE_ENABLED: true };
+jest.mock('../shared/config', () => mockConfig);
 
 jest.mock('electron-updater', () => ({
 	autoUpdater: {
@@ -10,7 +11,52 @@ jest.mock('electron-updater', () => ({
 	},
 }));
 
+import { autoUpdater } from 'electron-updater';
+import log from 'electron-log';
 import { initAutoUpdater, stopAutoUpdater } from './updater';
+
+describe('initAutoUpdater', () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+		(autoUpdater.checkForUpdates as jest.Mock).mockClear();
+		mockConfig.ENV = 'production';
+		mockConfig.AUTO_UPDATE_ENABLED = true;
+	});
+
+	afterEach(() => {
+		stopAutoUpdater();
+		jest.useRealTimers();
+		mockConfig.ENV = 'production';
+		mockConfig.AUTO_UPDATE_ENABLED = true;
+	});
+
+	it('checks for updates when enabled in production', () => {
+		initAutoUpdater();
+
+		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+		expect(jest.getTimerCount()).toBe(1);
+	});
+
+	it('does nothing when auto-updates are not enabled', () => {
+		mockConfig.AUTO_UPDATE_ENABLED = false;
+
+		initAutoUpdater();
+
+		expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+		expect(jest.getTimerCount()).toBe(0);
+		expect(log.info).toHaveBeenCalledWith('Auto-updater disabled: no distribution channel configured');
+	});
+
+	it('does nothing outside production even when enabled', () => {
+		mockConfig.ENV = 'staging';
+
+		initAutoUpdater();
+
+		expect(log.info).toHaveBeenCalledWith('Auto-updater disabled in non-production environment');
+		expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+		expect(jest.getTimerCount()).toBe(0);
+	});
+});
 
 describe('stopAutoUpdater', () => {
 	let clearIntervalSpy: jest.SpyInstance;
