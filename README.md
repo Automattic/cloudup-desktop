@@ -152,7 +152,7 @@ cloudup-desktop/
 └── .xcode-version
 ```
 
-CI pipeline configuration lives at `.buildkite/` (Buildkite, staging build) and `.github/workflows/` (lint, tests, unsigned build).
+CI pipeline configuration lives at `.buildkite/` (Buildkite, signed production-config build) and `.github/workflows/` (lint, tests, unsigned build).
 
 ## How It Works
 
