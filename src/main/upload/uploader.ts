@@ -1,5 +1,6 @@
-import { Notification, BrowserWindow, clipboard, net } from 'electron';
+import { BrowserWindow, clipboard, net } from 'electron';
 import * as fs from 'fs';
+import { showNotification } from '../notifications';
 import * as path from 'path';
 import * as https from 'https';
 import * as http from 'http';
@@ -899,10 +900,10 @@ export class Uploader {
 	}
 
 	private showLoginRequired(): void {
-		new Notification({
+		showNotification({
 			title: 'Login Required',
 			body: 'Please log in to upload files',
-		}).show();
+		});
 		this.showWindow();
 		if (this.isWindowAlive()) {
 			setShowingOfflinePage(false);
@@ -911,17 +912,17 @@ export class Uploader {
 	}
 
 	private showOfflineNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'You\'re Offline',
 			body: 'Cannot upload while offline. Please try again when connected.',
-		}).show();
+		});
 	}
 
 	private showItemLimitReachedNotification(current: number, max: number): void {
-		new Notification({
+		showNotification({
 			title: 'Item Limit Reached',
 			body: `You've reached your limit of ${max.toLocaleString()} items (${current.toLocaleString()} used). Open Cloudup to manage your items.`,
-		}).show();
+		});
 	}
 
 	private showItemLimitPartialNotification(
@@ -930,25 +931,25 @@ export class Uploader {
 		current: number,
 		max: number
 	): void {
-		new Notification({
+		showNotification({
 			title: 'Item Limit',
 			body: `Only ${allowed} of ${total} files can be uploaded — you're at ${current.toLocaleString()}/${max.toLocaleString()} items.`,
-		}).show();
+		});
 	}
 
 	private showFolderNotSupportedNotification(filePaths: string[]): void {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'Folders Not Supported',
 				body: `"${filename}" is a folder — please drop individual files instead.`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Folders Not Supported',
 				body: `${count} folders were skipped — please drop individual files instead.`,
-			}).show();
+			});
 		}
 	}
 
@@ -956,17 +957,18 @@ export class Uploader {
 		const streamUrl = buildStreamUrl(streamId);
 		// Copy the share link so the user can paste immediately after capture/drop.
 		clipboard.writeText(streamUrl);
-		const notification = new Notification({
-			title: 'Uploaded — link copied',
-			body: buildUploadSuccessBody(count),
-		});
-		notification.on('click', () => {
-			this.showWindow();
-			if (this.isWindowAlive()) {
-				this.win.loadURL(streamUrl);
+		showNotification(
+			{
+				title: 'Uploaded — link copied',
+				body: buildUploadSuccessBody(count),
+			},
+			() => {
+				this.showWindow();
+				if (this.isWindowAlive()) {
+					this.win.loadURL(streamUrl);
+				}
 			}
-		});
-		notification.show();
+		);
 	}
 
 	private showFileTooLargeNotification(filePaths: string[], limit: number): void {
@@ -974,15 +976,15 @@ export class Uploader {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'File Too Large',
 				body: `${filename} is too large to upload (maximum ${maxSize})`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Files Too Large',
 				body: `${count} files are too large to upload (maximum ${maxSize} each)`,
-			}).show();
+			});
 		}
 	}
 
@@ -990,36 +992,36 @@ export class Uploader {
 		const count = filePaths.length;
 		if (count === 1) {
 			const filename = path.basename(filePaths[0]);
-			new Notification({
+			showNotification({
 				title: 'Upload Failed',
 				body: `Failed to upload ${filename}: ${errorMessage}`,
-			}).show();
+			});
 		} else {
-			new Notification({
+			showNotification({
 				title: 'Upload Failed',
 				body: `Failed to upload ${count} files: ${errorMessage}`,
-			}).show();
+			});
 		}
 	}
 
 	private showWebviewNotReadyNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Cloudup is Still Loading',
 			body: 'Please wait a moment and try again.',
-		}).show();
+		});
 	}
 
 	private showServerUnreachableNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Server unreachable',
 			body: 'Cannot reach Cloudup. Check your connection or VPN and try again.',
-		}).show();
+		});
 	}
 
 	private showUploadPlanInvalidNotification(): void {
-		new Notification({
+		showNotification({
 			title: 'Upload Failed',
 			body: 'Something went wrong preparing the upload. Please try again.',
-		}).show();
+		});
 	}
 }

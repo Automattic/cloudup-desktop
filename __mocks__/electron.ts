@@ -19,7 +19,7 @@ export const net = {
   isOnline: jest.fn(() => true),
   request: jest.fn().mockReturnValue({ on: jest.fn(), end: jest.fn() }),
 };
-export const Notification = jest.fn().mockImplementation(() => ({ show: jest.fn() }));
+export const Notification = jest.fn().mockImplementation(() => ({ show: jest.fn(), on: jest.fn() }));
 export const safeStorage = {
   isEncryptionAvailable: jest.fn(() => false),
   encryptString: jest.fn(),
