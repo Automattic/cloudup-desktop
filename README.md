@@ -15,7 +15,7 @@ A native macOS menu bar app that wraps the Cloudup web app with native OS integr
 - **Auto-updater** checks for new versions on startup and every 4 hours (production only)
 - **Preferences** via right-click tray menu: "Open at Login" and "Auto-Stream Screenshots" toggles
 
-For architecture details and implementation notes, see `docs/plans/webview-desktop-app.md` in the [cloudup-mono](https://github.com/Automattic/cloudup-mono) repository, where this app was originally developed (extracted to this standalone repository in August 2026).
+This app was originally developed in the internal Cloudup monorepo, `cloudup-mono`, and extracted to this standalone repository in August 2026.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ npm install
 npm run stage   # build and run against staging
 ```
 
-For local development against `cloudup.test`, the [cloudup-mono](https://github.com/Automattic/cloudup-mono) dev stack must be running (`make up && make cloudup-js:build` there), then `npm run dev` here.
+For local development against `cloudup.test`, the internal `cloudup-mono` dev stack must be running (`make up && make cloudup-js:build` there), then `npm run dev` here.
 
 ## Development
 
