@@ -51,14 +51,16 @@
     "typescript-eslint": "^8.72.0"
   },
   "overrides": {
-    "glob": "^11.0.0",
+    "glob": "^15.0.3",
     "rimraf": "^6.0.0",
-    "handlebars": "^4.7.9",
+    "handlebars": "^4.7.10",
     "app-builder-lib": {
       "@noble/hashes": "1.8.0"
     },
     "typed-rest-client": {
-      "qs": "^6.15.3"
-    }
+      "qs": "^6.16.1"
+    },
+    "tar": "^8.0.2",
+    "minimatch@>=7.0.0 <11.0.8": "^11.0.12"
   }
 }
