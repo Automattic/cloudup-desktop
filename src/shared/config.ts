@@ -68,11 +68,16 @@ export function resolveEnv(runtimeEnv: string | undefined, bakedEnv: string | un
 }
 
 /**
- * Auto-updates are off until a distribution channel is decided (see AGENTS.md).
- * Enabling this also needs a deliberate `publish` target in electron-builder.yml:
- * with `publish: null` the app has no update feed. Without one, electron-builder
- * infers GitHub Releases on this (public) repo, so any release there would be
- * auto-installed by every copy of the app.
+ * Update feed for Electron's built-in autoUpdater (Squirrel.Mac): GET with
+ * platform, arch and version; it answers 200 {"url": "<zip>"} when there is a
+ * newer build and 204 when the app is current. Builds are served from the Apps
+ * CDN, following WordPress Studio (wpcom/v2/studio-app/updates). Cloudup's
+ * endpoint doesn't exist yet (see AGENTS.md), so this stays null until it does.
+ */
+export const UPDATE_FEED_URL: string | null = null;
+
+/**
+ * Auto-updates stay off until UPDATE_FEED_URL points at a tested endpoint.
  */
 export const AUTO_UPDATE_ENABLED = false;
 
