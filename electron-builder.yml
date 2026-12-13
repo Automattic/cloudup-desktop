@@ -28,6 +28,12 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   # Notarization runs in fastlane from the afterSign hook below, not in electron-builder.
   notarize: false
+  extendInfo:
+    # Menu-bar-only (accessory) app from process launch: no Dock icon and no
+    # application menu. Without this the app starts as a regular app and only
+    # becomes an accessory once app.dock.hide() runs, so the application menu
+    # appears or not depending on how it was activated (issue #2).
+    LSUIElement: true
 
 win:
   icon: assets/icons/icon.ico
