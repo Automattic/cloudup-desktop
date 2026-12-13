@@ -47,5 +47,8 @@ nsis:
 # AUTO_UPDATE_ENABLED in src/shared/config.ts.
 publish: null
 
+# Notarizes and staples the .app between signing and DMG/ZIP creation (CI only).
+afterSign: build/after-sign.js
+
 extraMetadata:
   main: dist/main/index.js

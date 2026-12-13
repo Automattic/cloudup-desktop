@@ -55,12 +55,9 @@ platform :mac do
     )
   end
 
-  desc 'Notarize the signed .app bundle.'
-  lane :notarize_binary do |architecture: 'arm64'|
+  desc 'Notarize and staple the signed .app bundle (called from build/after-sign.js, before packaging).'
+  lane :notarize_binary do |app_path:|
     require_env_vars!(*ASC_API_KEY_ENV_VARS)
-
-    dir_suffix = architecture == 'x64' ? '' : "-#{architecture}"
-    app_path = File.join(PROJECT_ROOT_FOLDER, 'release', "mac#{dir_suffix}", 'Cloudup.app')
 
     UI.user_error!("App bundle not found at #{app_path}") unless File.exist?(app_path)
     UI.message("Notarizing #{app_path}...")
