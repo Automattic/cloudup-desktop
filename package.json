@@ -22,8 +22,8 @@
     "test:mutation:incremental": "stryker run --incremental",
     "mutation:follow-up": "node scripts/mutation-follow-up.js",
     "mutation:weak-tests": "node scripts/mutation-weak-tests.js",
-    "lint": "eslint 'src/**/*.ts'",
-    "lint:fix": "eslint 'src/**/*.ts' --fix"
+    "lint": "eslint 'src/**/*.ts' 'build/**/*.js'",
+    "lint:fix": "eslint 'src/**/*.ts' 'build/**/*.js' --fix"
   },
   "author": "Automattic",
   "license": "GPL-2.0-or-later",
