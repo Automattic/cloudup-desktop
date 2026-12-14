@@ -41,7 +41,11 @@ before_all do
 end
 
 platform :mac do
-  desc 'Download and configure code signing certificates for the Developer ID build.'
+  # Download and configure code signing certificates for the Developer ID build.
+  #
+  # @param readonly [Boolean] Use `true` to only fetch existing certificates from S3 via `match`.
+  #   Use `false` to create or update them on App Store Connect.
+  #
   lane :configure_code_signing do |readonly: true|
     require_env_vars!(*CODE_SIGNING_ENV_VARS) unless readonly
 
@@ -55,7 +59,11 @@ platform :mac do
     )
   end
 
-  desc 'Notarize and staple the signed .app bundle (called from build/after-sign.js, before packaging).'
+  # Notarize and staple the signed .app bundle.
+  # Called from `build/after-sign.js`, before electron-builder packs the app into the DMG and ZIP.
+  #
+  # @param app_path [String] The path to the signed `.app` bundle.
+  #
   lane :notarize_binary do |app_path:|
     require_env_vars!(*ASC_API_KEY_ENV_VARS)
 
