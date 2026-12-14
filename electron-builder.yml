@@ -26,6 +26,8 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # Notarization runs in fastlane from the afterSign hook below, not in electron-builder.
+  notarize: false
 
 win:
   icon: assets/icons/icon.ico
