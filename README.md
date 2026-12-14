@@ -182,7 +182,7 @@ This is already included in the codebase. If you're testing against a web app wi
 macOS builds are signed and notarized via Fastlane:
 
 - **Code signing** uses `fastlane match` with Developer ID certificates stored in S3
-- **Notarization** submits the `.app` bundle to Apple's notary service and staples the ticket. It runs from an electron-builder `afterSign` hook (`build/after-sign.js`, CI only via `CLOUDUP_NOTARIZE=1`), so the DMG and ZIP are built from the stapled app
+- **Notarization** submits the `.app` bundle to Apple's notary service and staples the ticket. It runs from an electron-builder `afterSign` hook (`build/after-sign.js`, CI only via `CLOUDUP_NOTARIZE=1`), so the DMG and ZIP are built from the stapled app. CI then notarizes and staples the DMG itself (`fastlane notarize_disk_images`)
 - **CI** runs on Buildkite (`.buildkite/pipeline.yml`) with a Mac agent queue
 
 Packaged artifacts (DMG + ZIP) are output to `release/`.
