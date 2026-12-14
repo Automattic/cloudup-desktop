@@ -6,7 +6,7 @@
     "configFile": "jest.config.js",
     "enableFindRelatedTests": true
   },
-  "mutate": ["src/**/*.ts", "!src/**/*.test.ts"],
+  "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "build/**/*.js", "!build/**/*.test.js"],
   "coverageAnalysis": "perTest",
   "ignoreStatic": true,
   "reporters": ["html", "json", "clear-text", "progress"],
