@@ -92,8 +92,6 @@ platform :mac do
 
       notarize(
         package: dmg_path,
-        # notarize can only read the bundle identifier from an .app.
-        bundle_id: APP_BUNDLE_IDENTIFIER,
         api_key: api_key,
         print_log: true
       )
