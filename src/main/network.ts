@@ -3,6 +3,7 @@ import * as path from 'path';
 import log from 'electron-log';
 import { CONFIG } from '../shared/config';
 import { isShowingOfflinePage, setShowingOfflinePage } from './offline-state';
+import { executeInApp } from './app-script';
 
 export class NetworkManager {
 	private win: BrowserWindow;
@@ -138,16 +139,15 @@ export class NetworkManager {
 		const once = () => {
 			if (!this.isWindowAlive()) return;
 			this.win.webContents.removeListener('did-finish-load', once);
-			this.win.webContents
-				.executeJavaScript(
-					`(function() {
+			executeInApp(this.win,
+				`(function() {
             var body = document.body;
             if (!body) return false;
             var text = body.innerText || '';
             if (text.indexOf('Slim Application Error') !== -1 || text.indexOf('Application Error') !== -1) return false;
             return !!(document.querySelector('#app') || document.querySelector('.landing') || document.querySelector('script#cldup-api-config'));
           })()`
-				)
+			)
 				.then((ok: boolean) => {
 					if (!this.isWindowAlive()) return;
 					if (!ok) {

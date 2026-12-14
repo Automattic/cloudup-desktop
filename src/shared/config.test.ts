@@ -1,4 +1,15 @@
-import { isTrustedDomain, isAppUrl, resolveEnv, AUTO_UPDATE_ENABLED, CONFIG, ENV } from './config';
+import {
+	isTrustedDomain,
+	isAppUrl,
+	isAllowedNavigationUrl,
+	isAllowedUploadUrl,
+	isExternalBrowserUrl,
+	resolveEnv,
+	AUTO_UPDATE_ENABLED,
+	CONFIG,
+	ENV,
+	ENVIRONMENTS,
+} from './config';
 
 describe('ENV and CONFIG', () => {
 	it('resolves to development in test environment', () => {
@@ -108,5 +119,76 @@ describe('isAppUrl', () => {
 	it('returns false for invalid URLs', () => {
 		expect(isAppUrl('not-a-url')).toBe(false);
 		expect(isAppUrl('')).toBe(false);
+	});
+});
+
+describe('isAllowedNavigationUrl', () => {
+	it('allows the web app and auth origins', () => {
+		expect(isAllowedNavigationUrl('https://cloudup.test/')).toBe(true);
+		expect(isAllowedNavigationUrl('https://cloudup.test/login?next=%2F')).toBe(true);
+		expect(isAllowedNavigationUrl(`${CONFIG.authUrl}/payments`)).toBe(true);
+	});
+
+	it('rejects other origins, including similar names and other subdomains', () => {
+		expect(isAllowedNavigationUrl('https://example.com/')).toBe(false);
+		expect(isAllowedNavigationUrl('https://cloudup.test.example.com/')).toBe(false);
+		expect(isAllowedNavigationUrl('https://notcloudup.test/')).toBe(false);
+		expect(isAllowedNavigationUrl('https://api.cloudup.test/')).toBe(false);
+		expect(isAllowedNavigationUrl('https://cloudup.test:8443/')).toBe(false);
+	});
+
+	it('rejects non-https schemes on the app host', () => {
+		expect(isAllowedNavigationUrl('http://cloudup.test/')).toBe(false);
+		expect(isAllowedNavigationUrl('file:///tmp/page.html')).toBe(false);
+		expect(isAllowedNavigationUrl('javascript:alert(1)')).toBe(false);
+	});
+
+	it('rejects unparseable URLs', () => {
+		expect(isAllowedNavigationUrl('')).toBe(false);
+		expect(isAllowedNavigationUrl('not a url')).toBe(false);
+	});
+});
+
+describe('isAllowedUploadUrl', () => {
+	it('allows https URLs on the configured upload hosts', () => {
+		expect(isAllowedUploadUrl('https://cldup.minio.test:9000/key?X-Amz-Signature=abc')).toBe(true);
+		expect(isAllowedUploadUrl('https://minio.test:9000/cldup/key')).toBe(true);
+	});
+
+	it('rejects hosts outside the allowlist', () => {
+		expect(isAllowedUploadUrl('https://other.example/key')).toBe(false);
+		expect(isAllowedUploadUrl('https://minio.test.other.example/key')).toBe(false);
+		expect(isAllowedUploadUrl('https://notminio.test/key')).toBe(false);
+		expect(isAllowedUploadUrl('https://cloudup.test/key')).toBe(false);
+	});
+
+	it('rejects non-https upload URLs even on an allowed host', () => {
+		expect(isAllowedUploadUrl('http://cldup.minio.test:9000/key')).toBe(false);
+	});
+
+	it('rejects unparseable URLs', () => {
+		expect(isAllowedUploadUrl('')).toBe(false);
+		expect(isAllowedUploadUrl('cldup.minio.test/key')).toBe(false);
+	});
+
+	it('limits staging and production to S3 in the bucket region, auth to auth.*', () => {
+		for (const env of ['staging', 'production'] as const) {
+			expect(ENVIRONMENTS[env].uploadHosts).toEqual(['.s3.us-west-1.amazonaws.com']);
+			expect(new URL(ENVIRONMENTS[env].authUrl).host).toBe(`auth.${new URL(ENVIRONMENTS[env].webAppUrl).host}`);
+		}
+	});
+});
+
+describe('isExternalBrowserUrl', () => {
+	it('allows http and https', () => {
+		expect(isExternalBrowserUrl('https://example.com/')).toBe(true);
+		expect(isExternalBrowserUrl('http://example.com/')).toBe(true);
+	});
+
+	it('rejects other schemes and invalid URLs', () => {
+		expect(isExternalBrowserUrl('file:///tmp/file.txt')).toBe(false);
+		expect(isExternalBrowserUrl('smb://host/share')).toBe(false);
+		expect(isExternalBrowserUrl('javascript:alert(1)')).toBe(false);
+		expect(isExternalBrowserUrl('not a url')).toBe(false);
 	});
 });

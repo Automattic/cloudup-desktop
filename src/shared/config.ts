@@ -1,36 +1,50 @@
 export interface EnvironmentConfig {
   webAppUrl: string;
   apiUrl: string;
+  /** auth.* origin; the web app links there in-window (payments, close account). */
+  authUrl: string;
   allowInsecure: boolean;
   trustedDomains: string[];
+  /**
+   * Storage hosts the main process uploads files to (the s3_url in each upload
+   * plan item): S3 in the bucket region, or Minio in development. Same matching
+   * rules as trustedDomains.
+   */
+  uploadHosts: string[];
   /** Default upload limit in bytes when webview bridge is unavailable (matches backend free-user limit). */
   fallbackUploadLimit: number;
 }
 
-const ENVIRONMENTS: Record<string, EnvironmentConfig> = {
+export const ENVIRONMENTS: Readonly<Record<string, EnvironmentConfig>> = {
 	development: {
 		webAppUrl: 'https://cloudup.test',
 		apiUrl: 'https://api.cloudup.test',
+		authUrl: 'https://auth.cloudup.test',
 		allowInsecure: true,
 		trustedDomains: [
 			'.cloudup.test',
 			'.cldup.test',
 			'.minio.test',
 		],
+		uploadHosts: ['.minio.test'],
 		fallbackUploadLimit: 200 * 1000 * 1000, // 200MB (decimal, matches backend)
 	},
 	staging: {
 		webAppUrl: 'https://stage-cloudup.com',
 		apiUrl: 'https://api.stage-cloudup.com',
+		authUrl: 'https://auth.stage-cloudup.com',
 		allowInsecure: false,
 		trustedDomains: [],
+		uploadHosts: ['.s3.us-west-1.amazonaws.com'],
 		fallbackUploadLimit: 200 * 1000 * 1000, // 200MB
 	},
 	production: {
 		webAppUrl: 'https://cloudup.com',
 		apiUrl: 'https://api.cloudup.com',
+		authUrl: 'https://auth.cloudup.com',
 		allowInsecure: false,
 		trustedDomains: [],
+		uploadHosts: ['.s3.us-west-1.amazonaws.com'],
 		fallbackUploadLimit: 200 * 1000 * 1000, // 200MB
 	},
 };
@@ -80,17 +94,59 @@ export const ENV: Environment = resolveEnv(process.env.CLOUDUP_ENV, readBakedEnv
 export const CONFIG: EnvironmentConfig = ENVIRONMENTS[ENV];
 
 /**
- * Returns true if hostname matches any entry in CONFIG.trustedDomains.
- * Used for certificate verification and S3 requests in development.
+ * Returns true if hostname matches any entry in domains. An entry with a
+ * leading dot matches that domain and any subdomain; otherwise it matches the
+ * domain exactly or any subdomain of it.
  */
-export function isTrustedDomain(hostname: string): boolean {
-	return CONFIG.trustedDomains.some((domain) => {
+function matchesDomainList(hostname: string, domains: string[]): boolean {
+	return domains.some((domain) => {
 		// Stryker disable next-line ConditionalExpression,StringLiteral: all current entries are dot-prefixed so condition is always true
 		if (domain.startsWith('.')) {
 			return hostname.endsWith(domain) || hostname === domain.slice(1);
 		}
 		return hostname === domain || hostname.endsWith(`.${domain}`);
 	});
+}
+
+/**
+ * Returns true if hostname matches any entry in CONFIG.trustedDomains.
+ * Used for certificate verification and S3 requests in development.
+ */
+export function isTrustedDomain(hostname: string): boolean {
+	return matchesDomainList(hostname, CONFIG.trustedDomains);
+}
+
+function parseHttpsUrl(url: string): URL | null {
+	if (!URL.canParse(url)) return null;
+	const parsed = new URL(url);
+	return parsed.protocol === 'https:' ? parsed : null;
+}
+
+/**
+ * Returns true if the main window may navigate to url: the web app or auth
+ * origin over HTTPS. Anything else is opened in the system browser instead.
+ */
+export function isAllowedNavigationUrl(url: string): boolean {
+	const target = parseHttpsUrl(url);
+	if (!target) return false;
+	return [CONFIG.webAppUrl, CONFIG.authUrl].some((allowed) => new URL(allowed).origin === target.origin);
+}
+
+/** Returns true if url is an HTTPS URL on one of the configured upload hosts. */
+export function isAllowedUploadUrl(url: string): boolean {
+	const target = parseHttpsUrl(url);
+	if (!target) return false;
+	return matchesDomainList(target.hostname, CONFIG.uploadHosts);
+}
+
+/** Returns true if url is safe to hand to the system browser (http or https only). */
+export function isExternalBrowserUrl(url: string): boolean {
+	try {
+		const { protocol } = new URL(url);
+		return protocol === 'https:' || protocol === 'http:';
+	} catch {
+		return false;
+	}
 }
 
 /**

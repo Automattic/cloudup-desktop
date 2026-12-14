@@ -1,7 +1,13 @@
-import { BrowserWindow, session, Tray } from 'electron';
+import { BrowserWindow, session, shell, Tray, WebContents } from 'electron';
 import * as path from 'path';
 import log from 'electron-log';
-import { CONFIG, ENV, isTrustedDomain } from '../shared/config';
+import {
+	CONFIG,
+	ENV,
+	isAllowedNavigationUrl,
+	isExternalBrowserUrl,
+	isTrustedDomain,
+} from '../shared/config';
 import { isAppReadyForAuth, setShowingOfflinePage } from './offline-state';
 
 // Function to check if app is quitting (set from index.ts)
@@ -18,6 +24,39 @@ export function setIsQuittingCheck(fn: () => boolean): void {
  */
 export function shouldHideInsteadOfClose(isQuitting: boolean): boolean {
 	return !isQuitting;
+}
+
+function openInSystemBrowser(url: string): void {
+	if (!isExternalBrowserUrl(url)) {
+		// Stryker disable next-line StringLiteral,ObjectLiteral: log-only, no behavior to assert.
+		log.warn('Refusing to open non-http(s) URL', { url });
+		return;
+	}
+	shell.openExternal(url).catch((err: Error) => {
+		// Stryker disable next-line StringLiteral,ObjectLiteral: log-only, no behavior to assert.
+		log.warn('Failed to open URL in browser', { url, error: err.message });
+	});
+}
+
+/**
+ * Keep the main window on the web app. New windows (window.open, target=_blank)
+ * never open in Electron: http(s) URLs go to the system browser and anything
+ * else is dropped. Navigating the window itself is allowed only to the web app
+ * and auth origins; other http(s) destinations open in the system browser.
+ */
+export function installNavigationGuards(contents: WebContents): void {
+	contents.setWindowOpenHandler(({ url }) => {
+		openInSystemBrowser(url);
+		return { action: 'deny' };
+	});
+
+	contents.on('will-navigate', (event) => {
+		if (isAllowedNavigationUrl(event.url)) return;
+		event.preventDefault();
+		// Stryker disable next-line StringLiteral,ObjectLiteral: log-only, no behavior to assert.
+		log.info('Blocked navigation away from Cloudup', { url: event.url });
+		openInSystemBrowser(event.url);
+	});
 }
 
 export function createWindow(): BrowserWindow {
@@ -72,6 +111,8 @@ export function createWindow(): BrowserWindow {
 	if (process.platform === 'darwin') {
 		win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 	}
+
+	installNavigationGuards(win.webContents);
 
 	// Load the web app
 	win.loadURL(CONFIG.webAppUrl);

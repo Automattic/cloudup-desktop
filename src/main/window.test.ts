@@ -1,5 +1,12 @@
 import log from 'electron-log';
-import { positionWindowBelowTray, toggleWindow, setupInitialAuthCheck, shouldHideInsteadOfClose } from './window';
+import { shell, WebContents } from 'electron';
+import {
+	positionWindowBelowTray,
+	toggleWindow,
+	setupInitialAuthCheck,
+	shouldHideInsteadOfClose,
+	installNavigationGuards,
+} from './window';
 import { isAppReadyForAuth, setShowingOfflinePage } from './offline-state';
 
 jest.mock('./offline-state', () => ({
@@ -334,5 +341,85 @@ describe('setupInitialAuthCheck', () => {
 
 		expect(getToken).not.toHaveBeenCalled();
 		expect(win.loadURL).not.toHaveBeenCalled();
+	});
+});
+
+describe('installNavigationGuards', () => {
+	type OpenHandler = (details: { url: string }) => { action: string };
+	type NavigateHandler = (event: { url: string; preventDefault: jest.Mock }) => void;
+
+	function setup() {
+		let openHandler: OpenHandler | undefined;
+		let navigateHandler: NavigateHandler | undefined;
+		const contents = {
+			setWindowOpenHandler: jest.fn((fn: OpenHandler) => {
+				openHandler = fn;
+			}),
+			on: jest.fn((event: string, fn: NavigateHandler) => {
+				if (event === 'will-navigate') navigateHandler = fn;
+			}),
+		};
+		installNavigationGuards(contents as unknown as WebContents);
+		const navigate = (url: string) => {
+			const event = { url, preventDefault: jest.fn() };
+			navigateHandler!(event);
+			return event;
+		};
+		return { open: (url: string) => openHandler!({ url }), navigate };
+	}
+
+	beforeEach(() => {
+		(shell.openExternal as jest.Mock).mockReset().mockResolvedValue(undefined);
+	});
+
+	it('denies every new window and sends http(s) links to the system browser', () => {
+		const { open } = setup();
+
+		expect(open('https://example.com/page')).toEqual({ action: 'deny' });
+		expect(open('https://cloudup.test/abc')).toEqual({ action: 'deny' });
+		expect(shell.openExternal).toHaveBeenCalledWith('https://example.com/page');
+		expect(shell.openExternal).toHaveBeenCalledWith('https://cloudup.test/abc');
+	});
+
+	it('never hands non-http(s) new-window URLs to the OS', () => {
+		const { open } = setup();
+
+		expect(open('file:///tmp/file.txt')).toEqual({ action: 'deny' });
+		expect(open('smb://host/share')).toEqual({ action: 'deny' });
+		expect(shell.openExternal).not.toHaveBeenCalled();
+	});
+
+	it('swallows a failure to open the system browser', async () => {
+		(shell.openExternal as jest.Mock).mockRejectedValue(new Error('no handler'));
+		const { open } = setup();
+
+		expect(open('https://example.com/')).toEqual({ action: 'deny' });
+		await Promise.resolve();
+		expect(log.warn).toHaveBeenCalledWith('Failed to open URL in browser', {
+			url: 'https://example.com/',
+			error: 'no handler',
+		});
+	});
+
+	it('lets the window navigate within the web app and auth origins', () => {
+		const { navigate } = setup();
+
+		expect(navigate('https://cloudup.test/login').preventDefault).not.toHaveBeenCalled();
+		expect(navigate('https://auth.cloudup.test/payments').preventDefault).not.toHaveBeenCalled();
+		expect(shell.openExternal).not.toHaveBeenCalled();
+	});
+
+	it('blocks navigation to other origins and opens them in the system browser', () => {
+		const { navigate } = setup();
+
+		expect(navigate('https://example.com/').preventDefault).toHaveBeenCalled();
+		expect(shell.openExternal).toHaveBeenCalledWith('https://example.com/');
+	});
+
+	it('blocks non-http(s) navigation without opening anything', () => {
+		const { navigate } = setup();
+
+		expect(navigate('file:///tmp/page.html').preventDefault).toHaveBeenCalled();
+		expect(shell.openExternal).not.toHaveBeenCalled();
 	});
 });
