@@ -10,6 +10,8 @@ RELEASE_FOLDER = File.join(PROJECT_ROOT_FOLDER, 'release')
 AUTOMATTIC_TEAM_ID = 'PZYM8XX95Q'
 
 APP_BUNDLE_IDENTIFIER = 'com.automattic.cloudup'
+APP_BUNDLE_NAME = 'Cloudup.app'
+SIGNING_AUTHORITY = "Developer ID Application: Automattic, Inc. (#{AUTOMATTIC_TEAM_ID})".freeze
 
 CODE_SIGNING_STORAGE_OPTIONS = {
   storage_mode: 's3',
@@ -95,6 +97,39 @@ platform :mac do
         api_key: api_key,
         print_log: true
       )
+    end
+  end
+
+  # Verify that what we ship is signed by Automattic, notarized and stapled:
+  # every DMG, the app inside it, and the app inside every ZIP.
+  #
+  lane :verify_release_artifacts do
+    dmg_paths = release_artifacts(extension: 'dmg')
+    zip_paths = release_artifacts(extension: 'zip')
+
+    Dir.mktmpdir do |tmp_dir|
+      mount_points = []
+      begin
+        dmg_apps = dmg_paths.each_with_index.map do |dmg_path, index|
+          mount_point = File.join(tmp_dir, "dmg-#{index}")
+          sh('hdiutil', 'attach', dmg_path, '-readonly', '-nobrowse', '-mountpoint', mount_point)
+          mount_points << mount_point
+          File.join(mount_point, APP_BUNDLE_NAME)
+        end
+
+        zip_apps = zip_paths.each_with_index.map do |zip_path, index|
+          extract_dir = File.join(tmp_dir, "zip-#{index}")
+          sh('ditto', '-x', '-k', zip_path, extract_dir)
+          File.join(extract_dir, APP_BUNDLE_NAME)
+        end
+
+        macos_verify_code_signing(
+          artifact_path: dmg_paths + dmg_apps + zip_apps,
+          expected_authority: SIGNING_AUTHORITY
+        )
+      ensure
+        mount_points.each { |mount_point| sh('hdiutil', 'detach', mount_point) }
+      end
     end
   end
 end
