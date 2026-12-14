@@ -26,6 +26,8 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # Notarization runs in fastlane from the afterSign hook below, not in electron-builder.
+  notarize: false
 
 win:
   icon: assets/icons/icon.ico
@@ -46,6 +48,9 @@ nsis:
 # decision is made and the update feed is tested end-to-end; then enable
 # AUTO_UPDATE_ENABLED in src/shared/config.ts.
 publish: null
+
+# Notarizes and staples the .app between signing and DMG/ZIP creation (CI only).
+afterSign: build/after-sign.js
 
 extraMetadata:
   main: dist/main/index.js
