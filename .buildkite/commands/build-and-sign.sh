@@ -29,9 +29,8 @@ export CLOUDUP_NOTARIZE=1
 # See https://www.electron.build/publish for available publish options.
 npx electron-builder --mac --publish never
 
-echo "--- :mag: Verify the shipped ZIP holds a stapled app"
-verify_dir="$(mktemp -d)"
-ditto -x -k release/*.zip "$verify_dir"
-xcrun stapler validate "$verify_dir/Cloudup.app"
-spctl --assess --type execute --verbose=2 "$verify_dir/Cloudup.app"
-rm -rf "$verify_dir"
+echo "--- :apple: Notarize the DMG"
+bundle exec fastlane notarize_disk_images
+
+echo "--- :mag: Verify the release artifacts are signed, notarized and stapled"
+bundle exec fastlane verify_release_artifacts

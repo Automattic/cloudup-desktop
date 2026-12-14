@@ -5,7 +5,7 @@ export default tseslint.config(
 	eslint.configs.recommended,
 	...tseslint.configs.recommended,
 	{
-		files: ['src/**/*.ts'],
+		files: ['src/**/*.ts', 'build/**/*.js'],
 		rules: {
 			'no-unused-vars': 'off',
 			'@typescript-eslint/no-unused-vars': [
@@ -28,6 +28,26 @@ export default tseslint.config(
 		},
 	},
 	{
-		ignores: ['dist/**', 'node_modules/**', '**/*.js'],
+		files: ['build/**/*.js'],
+		languageOptions: {
+			sourceType: 'commonjs',
+			globals: { console: 'readonly', process: 'readonly' },
+		},
+	},
+	{
+		files: ['build/**/*.test.js'],
+		languageOptions: {
+			globals: {
+				afterEach: 'readonly',
+				beforeEach: 'readonly',
+				describe: 'readonly',
+				expect: 'readonly',
+				it: 'readonly',
+				jest: 'readonly',
+			},
+		},
+	},
+	{
+		ignores: ['dist/**', 'node_modules/**', '**/*.js', '!build/**/*.js'],
 	},
 );
