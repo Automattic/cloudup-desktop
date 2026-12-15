@@ -18,6 +18,9 @@ steps:
 
       echo "--- :fastlane: Upload to the Apps CDN"
       bundle exec fastlane distribute_release_build
+
+      echo "--- :label: Tag the beta"
+      bundle exec fastlane tag_beta_release
     artifact_paths:
       - release/*.dmg
       - release/*.zip

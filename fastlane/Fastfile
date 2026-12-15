@@ -196,7 +196,6 @@ platform :mac do
   end
 
   # Upload the DMG and ZIP in `release/` to the Apps CDN as Internal builds.
-  # Betas are tagged here; final releases are tagged by {publish_release}.
   #
   lane :distribute_release_build do |version: read_package_json_version|
     require_env_vars!(*APPS_CDN_ENV_VARS)
@@ -221,8 +220,17 @@ platform :mac do
         )
       end
     end
+  end
 
-    tag_and_push(version: version) if CloudupReleaseVersion.prerelease?(version)
+  # Tag a beta once its builds are on the Apps CDN. Final releases are tagged by {publish_release}.
+  #
+  lane :tag_beta_release do |version: read_package_json_version|
+    unless CloudupReleaseVersion.prerelease?(version)
+      UI.message("#{version} is not a beta; publish_release tags it")
+      next
+    end
+
+    tag_and_push(version: version)
   end
 
   # Make the Internal builds of `version` External, tag the release, open a backmerge PR and delete the release branch.
