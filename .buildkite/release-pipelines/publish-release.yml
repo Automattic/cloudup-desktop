@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/buildkite/pipeline-schema/main/schema.json
+---
+# Triggered from Releases V2 with RELEASE_VERSION set.
+
+env:
+  IMAGE_ID: $IMAGE_ID
+
+steps:
+  - label: ":shipit: Publish Release"
+    plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
+    command: |
+      echo "--- :robot_face: Use bot for Git operations"
+      source use-bot-for-git
+
+      checkout_release_branch "${RELEASE_VERSION}"
+
+      echo "--- :ruby: Install Ruby tooling"
+      install_gems
+
+      echo "--- :fastlane: Publish Release"
+      bundle exec fastlane publish_release version:"${RELEASE_VERSION}" github_username:"${GITHUB_USERNAME}" skip_confirm:true
+    agents:
+      queue: mac
+    retry:
+      manual:
+        reason: Re-trigger the task from Releases V2 instead of retrying the job
+        allowed: false

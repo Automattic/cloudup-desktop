@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/buildkite/pipeline-schema/main/schema.json
+---
+# Triggered by the new_beta_release and finalize_release lanes with RELEASE_VERSION set.
+
+env:
+  IMAGE_ID: $IMAGE_ID
+
+steps:
+  - label: ":rocket: Build and Distribute Release"
+    plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
+    command: |
+      echo "--- :robot_face: Use bot for Git operations"
+      source use-bot-for-git
+
+      checkout_release_branch "${RELEASE_VERSION}"
+
+      .buildkite/commands/build-and-sign.sh
+
+      echo "--- :fastlane: Upload to the Apps CDN"
+      bundle exec fastlane distribute_release_build
+    artifact_paths:
+      - release/*.dmg
+      - release/*.zip
+    env:
+      CLOUDUP_ENV: production
+    agents:
+      queue: mac
