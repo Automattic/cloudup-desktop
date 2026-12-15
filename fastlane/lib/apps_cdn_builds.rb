@@ -16,7 +16,7 @@ module AppsCdnBuilds
       term_class(taxonomy: 'version', name: version),
       term_class(taxonomy: 'build_type', name: 'Production')
     ]
-    builds.select { |build| (wanted - build['class_list']).empty? }
+    builds.select { |build| wanted.all? { |term| build['class_list'].include?(term) } }
   end
 
   def internal_ids(builds)
