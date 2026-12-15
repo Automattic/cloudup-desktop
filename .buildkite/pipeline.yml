@@ -4,8 +4,7 @@
 #
 # This is the ordinary CI pipeline (signed build against production; set
 # CLOUDUP_ENV=staging on a build to target stage-cloudup.com instead).
-# Production release lanes (code freeze, beta, finalize, publish, hotfix) are expected to be added later
-# as separate files under `.buildkite/release-pipelines/` — do not grow this
+# Releases run from `.buildkite/release-pipelines/`, triggered by Releases V2 — do not grow this
 # pipeline into the production release path.
 
 steps:

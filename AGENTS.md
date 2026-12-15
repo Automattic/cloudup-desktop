@@ -21,9 +21,10 @@ This repo was extracted from the internal Cloudup monorepo, `cloudup-mono` (`app
 
 ## CI and releases
 
-- Buildkite (`.buildkite/`): production-config build (staging via `CLOUDUP_ENV=staging`), signing, notarization on a8c Mac agents. Ordinary CI only — production release lanes are a future, separate structure (`.buildkite/release-pipelines/`).
+- Buildkite (`.buildkite/pipeline.yml`): production-config build (staging via `CLOUDUP_ENV=staging`), signing, notarization on a8c Mac agents.
+- Releases: Releases V2 triggers `.buildkite/release-pipelines/`, which run the fastlane lanes in `fastlane/Fastfile`. Builds go to the Apps CDN as `Cloudup Desktop`, Internal until `publish_release` makes them External. `make test-fastlane` runs the release helper tests.
 - GitHub Actions (`.github/workflows/desktop-build.yml`): lint + tests on Linux, unsigned production-config build on macOS (staging selectable on manual runs).
-- **No production publishing**: `electron-builder.yml` sets `publish: null` and auto-updates are off (`AUTO_UPDATE_ENABLED` in `src/shared/config.ts`); the distribution backend is undecided. Do not add a publish target, enable updates, or publish artifacts anywhere (including GitHub Releases on this repo) without an explicit decision.
+- **Apps CDN is the only distribution channel**: `electron-builder.yml` sets `publish: null`, and auto-updates stay off (`AUTO_UPDATE_ENABLED` in `src/shared/config.ts`) until the update feed exists. Do not add a publish target, enable updates, or publish artifacts anywhere else (including GitHub Releases on this repo) without an explicit decision.
 - Signing secrets are Buildkite-agent env vars only. Never commit credentials, and never write credential files inside paths that electron-builder packages (`dist/`, `assets/`).
 
 ## Legacy client note
