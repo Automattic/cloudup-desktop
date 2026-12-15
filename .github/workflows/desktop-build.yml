@@ -36,16 +36,6 @@ jobs:
       - name: Test
         run: npm test
 
-  test-fastlane:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ruby/setup-ruby@v1
-
-      - name: Test the fastlane helpers
-        run: make test-fastlane
-
   build-mac:
     runs-on: macos-latest
     steps:

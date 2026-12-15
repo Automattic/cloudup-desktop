@@ -1,0 +1,24 @@
+name: Fastlane Tests
+
+on:
+  push:
+    branches:
+      - trunk
+    paths: &paths
+      - fastlane/**
+      - Makefile
+      - .ruby-version
+      - .github/workflows/fastlane-tests.yml
+  pull_request:
+    paths: *paths
+
+jobs:
+  test-fastlane:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+
+      - name: Test the fastlane helpers
+        run: make test-fastlane
