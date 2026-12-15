@@ -205,6 +205,8 @@ platform :mac do
     { 'dmg' => 'Full Install', 'zip' => 'Update' }.each do |extension, install_type|
       release_artifacts(extension: extension).each do |file_path|
         upload_build_to_apps_cdn(
+          site_id: apps_cdn_site_id,
+          api_token: wpcom_api_token,
           product: APPS_CDN_PRODUCT,
           platform: APPS_CDN_PLATFORM,
           build_type: build_type,
@@ -302,17 +304,25 @@ def make_apps_cdn_builds_external(version:)
     return
   end
 
-  update_apps_cdn_build_metadata(site_id: ENV.fetch('APPS_CDN_SITE_ID'), post_ids: post_ids, visibility: :external)
+  update_apps_cdn_build_metadata(site_id: apps_cdn_site_id, api_token: wpcom_api_token, post_ids: post_ids, visibility: :external)
 end
 
 def apps_cdn_builds(version:)
-  uri = URI("https://public-api.wordpress.com/wp/v2/sites/#{ENV.fetch('APPS_CDN_SITE_ID')}/a8c_cdn_build")
+  uri = URI("https://public-api.wordpress.com/wp/v2/sites/#{apps_cdn_site_id}/a8c_cdn_build")
   uri.query = URI.encode_www_form(search: version, per_page: 100)
-  request = Net::HTTP::Get.new(uri, 'Authorization' => "Bearer #{ENV.fetch('WPCOM_API_TOKEN')}")
+  request = Net::HTTP::Get.new(uri, 'Authorization' => "Bearer #{wpcom_api_token}")
   response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
   UI.user_error!("Apps CDN query failed with HTTP #{response.code}: #{response.body}") unless response.is_a?(Net::HTTPSuccess)
 
   AppsCdnBuilds.production_builds(JSON.parse(response.body), product: APPS_CDN_PRODUCT, version: version)
+end
+
+def apps_cdn_site_id
+  ENV.fetch('APPS_CDN_SITE_ID').strip
+end
+
+def wpcom_api_token
+  ENV.fetch('WPCOM_API_TOKEN').strip
 end
 
 def release_artifacts(extension:)
