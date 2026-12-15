@@ -295,7 +295,7 @@ end
 
 # Builds are found by querying the Apps CDN, since nothing else records their post IDs.
 def make_apps_cdn_builds_external(version:)
-  builds = apps_cdn_builds(version: version)
+  builds = production_apps_cdn_builds(version: version)
   UI.user_error!("No #{APPS_CDN_PRODUCT} #{version} builds found on the Apps CDN") if builds.empty?
 
   post_ids = AppsCdnBuilds.internal_ids(builds)
@@ -307,7 +307,7 @@ def make_apps_cdn_builds_external(version:)
   update_apps_cdn_build_metadata(site_id: apps_cdn_site_id, api_token: wpcom_api_token, post_ids: post_ids, visibility: :external)
 end
 
-def apps_cdn_builds(version:)
+def production_apps_cdn_builds(version:)
   uri = URI("https://public-api.wordpress.com/wp/v2/sites/#{apps_cdn_site_id}/a8c_cdn_build")
   uri.query = URI.encode_www_form(search: version, per_page: 100)
   request = Net::HTTP::Get.new(uri, 'Authorization' => "Bearer #{wpcom_api_token}")
