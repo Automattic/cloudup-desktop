@@ -13,6 +13,18 @@ steps:
     agents:
       queue: linter
 
+  - label: ":fastlane: Fastlane Tests"
+    if_changed:
+      - "fastlane/**"
+      - "Makefile"
+      - ".ruby-version"
+      - ".buildkite/pipeline.yml"
+    command: make test-fastlane
+    agents:
+      queue: mac
+    env:
+      IMAGE_ID: $IMAGE_ID
+
   - label: ":mac: Build & Sign Desktop App"
     command: .buildkite/commands/build-and-sign.sh
     agents:
