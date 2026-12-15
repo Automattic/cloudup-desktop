@@ -19,6 +19,9 @@ MAIN_BRANCH = 'trunk'
 BUILDKITE_ORG = 'automattic'
 BUILDKITE_PIPELINE = 'cloudup-desktop'
 
+# With DRY_RUN=true, the release lanes log what they would push, upload, tag or trigger instead of doing it.
+DRY_RUN = ENV['DRY_RUN'] == 'true'
+
 APPS_CDN_PRODUCT = 'Cloudup Desktop'
 APPS_CDN_PLATFORM = 'Mac - Silicon'
 APPS_CDN_ENV_VARS = %w[
@@ -163,7 +166,7 @@ platform :mac do
 
     Fastlane::Helper::GitHelper.checkout_and_pull(MAIN_BRANCH)
     Fastlane::Helper::GitHelper.create_branch(branch)
-    push_to_git_remote(set_upstream: true)
+    unless_dry_run("push #{branch}") { push_to_git_remote(set_upstream: true) }
   end
 
   # Bump the release branch to the next beta of `version` and trigger its release build.
@@ -198,11 +201,13 @@ platform :mac do
   # Upload the DMG and ZIP in `release/` to the Apps CDN as Internal builds.
   #
   lane :distribute_release_build do |version: read_package_json_version|
-    require_env_vars!(*APPS_CDN_ENV_VARS)
+    require_env_vars!(*APPS_CDN_ENV_VARS) unless DRY_RUN
 
     build_type = CloudupReleaseVersion.apps_cdn_build_type(version)
     { 'dmg' => 'Full Install', 'zip' => 'Update' }.each do |extension, install_type|
       release_artifacts(extension: extension).each do |file_path|
+        next if dry_run?("upload #{File.basename(file_path)} to the Apps CDN as an Internal #{build_type} #{install_type} build")
+
         upload_build_to_apps_cdn(
           site_id: apps_cdn_site_id,
           api_token: wpcom_api_token,
@@ -249,14 +254,16 @@ platform :mac do
     make_apps_cdn_builds_external(version: version)
     tag_and_push(version: version)
 
-    create_release_backmerge_pull_request(
-      repository: GITHUB_REPO,
-      source_branch: branch,
-      default_branch: MAIN_BRANCH,
-      reviewers: Array(github_username)
-    )
+    unless_dry_run("open a backmerge PR from #{branch} and delete it") do
+      create_release_backmerge_pull_request(
+        repository: GITHUB_REPO,
+        source_branch: branch,
+        default_branch: MAIN_BRANCH,
+        reviewers: Array(github_username)
+      )
 
-    Fastlane::Helper::GitHelper.delete_remote_branch_if_exists!(branch)
+      Fastlane::Helper::GitHelper.delete_remote_branch_if_exists!(branch)
+    end
   end
 end
 
@@ -277,7 +284,7 @@ def bump_version_commit_and_push(version:)
   files = [PACKAGE_JSON_PATH, File.join(PROJECT_ROOT_FOLDER, 'package-lock.json')]
   git_add(path: files)
   git_commit(path: files, message: "Bump version to #{version}", allow_nothing_to_commit: true)
-  push_to_git_remote
+  unless_dry_run("push the version bump to #{version}") { push_to_git_remote }
 end
 
 def trigger_release_build(version:)
@@ -288,7 +295,9 @@ def trigger_release_build(version:)
     environment: { 'RELEASE_VERSION' => CloudupReleaseVersion.base_version(version) }
   }
 
-  if is_ci?
+  if dry_run?("trigger #{args[:message]} on #{args[:branch]}")
+    nil
+  elsif is_ci?
     buildkite_add_trigger_step(**args)
   else
     buildkite_trigger_build(buildkite_organization: BUILDKITE_ORG, buildkite_pipeline: BUILDKITE_PIPELINE, **args)
@@ -297,8 +306,10 @@ end
 
 def tag_and_push(version:)
   tag = "v#{version}"
-  add_git_tag(tag: tag)
-  push_git_tags(tag: tag)
+  unless_dry_run("tag and push #{tag}") do
+    add_git_tag(tag: tag)
+    push_git_tags(tag: tag)
+  end
 end
 
 # Builds are found by querying the Apps CDN, since nothing else records their post IDs.
@@ -312,7 +323,9 @@ def make_apps_cdn_builds_external(version:)
     return
   end
 
-  update_apps_cdn_build_metadata(site_id: apps_cdn_site_id, api_token: wpcom_api_token, post_ids: post_ids, visibility: :external)
+  unless_dry_run("make Apps CDN builds #{post_ids.join(', ')} External") do
+    update_apps_cdn_build_metadata(site_id: apps_cdn_site_id, api_token: wpcom_api_token, post_ids: post_ids, visibility: :external)
+  end
 end
 
 def production_apps_cdn_builds(version:)
@@ -323,6 +336,15 @@ def production_apps_cdn_builds(version:)
   UI.user_error!("Apps CDN query failed with HTTP #{response.code}: #{response.body}") unless response.is_a?(Net::HTTPSuccess)
 
   AppsCdnBuilds.production_builds(JSON.parse(response.body), product: APPS_CDN_PRODUCT, version: version)
+end
+
+def dry_run?(action)
+  UI.message("[DRY RUN] Would #{action}") if DRY_RUN
+  DRY_RUN
+end
+
+def unless_dry_run(action)
+  yield unless dry_run?(action)
 end
 
 def apps_cdn_site_id
