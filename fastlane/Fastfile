@@ -4,8 +4,27 @@ fastlane_version '2.0'
 
 default_platform :mac
 
+require 'json'
+require 'net/http'
+require 'uri'
+require_relative 'lib/apps_cdn_builds'
+require_relative 'lib/cloudup_release_version'
+
 PROJECT_ROOT_FOLDER = File.dirname(File.expand_path(__dir__))
 RELEASE_FOLDER = File.join(PROJECT_ROOT_FOLDER, 'release')
+PACKAGE_JSON_PATH = File.join(PROJECT_ROOT_FOLDER, 'package.json')
+
+GITHUB_REPO = 'Automattic/cloudup-desktop'
+MAIN_BRANCH = 'trunk'
+BUILDKITE_ORG = 'automattic'
+BUILDKITE_PIPELINE = 'cloudup-desktop'
+
+APPS_CDN_PRODUCT = 'Cloudup Desktop'
+APPS_CDN_PLATFORM = 'Mac - Silicon'
+APPS_CDN_ENV_VARS = %w[
+  APPS_CDN_SITE_ID
+  WPCOM_API_TOKEN
+].freeze
 
 AUTOMATTIC_TEAM_ID = 'PZYM8XX95Q'
 
@@ -130,6 +149,170 @@ platform :mac do
       end
     end
   end
+
+  # Cut `release/<version>` from trunk.
+  #
+  # @param version [String] The release version, e.g. `1.3.0`.
+  #
+  lane :code_freeze do |version:, skip_confirm: false|
+    validate_release_version!(version)
+    branch = release_branch(version)
+
+    UI.important("Creating #{branch} from #{MAIN_BRANCH}.")
+    next unless skip_confirm || UI.confirm('Continue?')
+
+    Fastlane::Helper::GitHelper.checkout_and_pull(MAIN_BRANCH)
+    Fastlane::Helper::GitHelper.create_branch(branch)
+    push_to_git_remote(set_upstream: true)
+  end
+
+  # Bump the release branch to the next beta of `version` and trigger its release build.
+  #
+  # @param version [String] The release version, e.g. `1.3.0`.
+  #
+  lane :new_beta_release do |version:, skip_confirm: false|
+    validate_release_version!(version)
+    beta_version = CloudupReleaseVersion.next_beta_version(current_version: read_package_json_version, release_version: version)
+
+    UI.important("Bumping to #{beta_version} and triggering its release build.")
+    next unless skip_confirm || UI.confirm('Continue?')
+
+    bump_version_commit_and_push(version: beta_version)
+    trigger_release_build(version: beta_version)
+  end
+
+  # Bump the release branch to `version`, dropping any beta suffix, and trigger its release build.
+  #
+  # @param version [String] The release version, e.g. `1.3.0`.
+  #
+  lane :finalize_release do |version:, skip_confirm: false|
+    validate_release_version!(version)
+
+    UI.important("Bumping to #{version} and triggering its release build.")
+    next unless skip_confirm || UI.confirm('Continue?')
+
+    bump_version_commit_and_push(version: version)
+    trigger_release_build(version: version)
+  end
+
+  # Upload the DMG and ZIP in `release/` to the Apps CDN as Internal builds.
+  # Betas are tagged here; final releases are tagged by {publish_release}.
+  #
+  lane :distribute_release_build do |version: read_package_json_version|
+    require_env_vars!(*APPS_CDN_ENV_VARS)
+
+    build_type = CloudupReleaseVersion.apps_cdn_build_type(version)
+    { 'dmg' => 'Full Install', 'zip' => 'Update' }.each do |extension, install_type|
+      release_artifacts(extension: extension).each do |file_path|
+        upload_build_to_apps_cdn(
+          product: APPS_CDN_PRODUCT,
+          platform: APPS_CDN_PLATFORM,
+          build_type: build_type,
+          install_type: install_type,
+          visibility: :internal,
+          version: version,
+          build_number: ENV.fetch('BUILDKITE_BUILD_NUMBER', '0'),
+          release_notes: "Release v#{version}",
+          sha: last_git_commit[:commit_hash],
+          file_path: file_path,
+          error_on_duplicate: true
+        )
+      end
+    end
+
+    tag_and_push(version: version) if CloudupReleaseVersion.prerelease?(version)
+  end
+
+  # Make the Internal builds of `version` External, tag the release, open a backmerge PR and delete the release branch.
+  #
+  # @param version [String] The release version, e.g. `1.3.0`.
+  # @param github_username [String, nil] Who to request review of the backmerge PR from.
+  #
+  lane :publish_release do |version:, skip_confirm: false, github_username: nil|
+    validate_release_version!(version)
+    require_env_vars!(*APPS_CDN_ENV_VARS)
+    branch = release_branch(version)
+
+    UI.important("Publishing #{version}: making its Apps CDN builds External, tagging v#{version}, backmerging and deleting #{branch}.")
+    next unless skip_confirm || UI.confirm('Continue?')
+
+    make_apps_cdn_builds_external(version: version)
+    tag_and_push(version: version)
+
+    create_release_backmerge_pull_request(
+      repository: GITHUB_REPO,
+      source_branch: branch,
+      default_branch: MAIN_BRANCH,
+      reviewers: Array(github_username)
+    )
+
+    Fastlane::Helper::GitHelper.delete_remote_branch_if_exists!(branch)
+  end
+end
+
+def validate_release_version!(version)
+  UI.user_error!("'#{version}' is not a release version (X.Y.Z)") unless CloudupReleaseVersion.valid_release_version?(version)
+end
+
+def release_branch(version)
+  "release/#{CloudupReleaseVersion.base_version(version)}"
+end
+
+def read_package_json_version
+  JSON.parse(File.read(PACKAGE_JSON_PATH))['version']
+end
+
+def bump_version_commit_and_push(version:)
+  sh('npm', 'version', version, '--no-git-tag-version', '--allow-same-version', '--prefix', PROJECT_ROOT_FOLDER)
+  files = [PACKAGE_JSON_PATH, File.join(PROJECT_ROOT_FOLDER, 'package-lock.json')]
+  git_add(path: files)
+  git_commit(path: files, message: "Bump version to #{version}", allow_nothing_to_commit: true)
+  push_to_git_remote
+end
+
+def trigger_release_build(version:)
+  args = {
+    pipeline_file: 'release-build-and-distribute.yml',
+    branch: release_branch(version),
+    message: "Release Build (v#{version})",
+    environment: { 'RELEASE_VERSION' => CloudupReleaseVersion.base_version(version) }
+  }
+
+  if is_ci?
+    buildkite_add_trigger_step(**args)
+  else
+    buildkite_trigger_build(buildkite_organization: BUILDKITE_ORG, buildkite_pipeline: BUILDKITE_PIPELINE, **args)
+  end
+end
+
+def tag_and_push(version:)
+  tag = "v#{version}"
+  add_git_tag(tag: tag)
+  push_git_tags(tag: tag)
+end
+
+# Builds are found by querying the Apps CDN, since nothing else records their post IDs.
+def make_apps_cdn_builds_external(version:)
+  builds = apps_cdn_builds(version: version)
+  UI.user_error!("No #{APPS_CDN_PRODUCT} #{version} builds found on the Apps CDN") if builds.empty?
+
+  post_ids = AppsCdnBuilds.internal_ids(builds)
+  if post_ids.empty?
+    UI.message("All #{builds.count} builds of #{version} are already External")
+    return
+  end
+
+  update_apps_cdn_build_metadata(site_id: ENV.fetch('APPS_CDN_SITE_ID'), post_ids: post_ids, visibility: :external)
+end
+
+def apps_cdn_builds(version:)
+  uri = URI("https://public-api.wordpress.com/wp/v2/sites/#{ENV.fetch('APPS_CDN_SITE_ID')}/a8c_cdn_build")
+  uri.query = URI.encode_www_form(search: version, per_page: 100)
+  request = Net::HTTP::Get.new(uri, 'Authorization' => "Bearer #{ENV.fetch('WPCOM_API_TOKEN')}")
+  response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+  UI.user_error!("Apps CDN query failed with HTTP #{response.code}: #{response.body}") unless response.is_a?(Net::HTTPSuccess)
+
+  AppsCdnBuilds.production_builds(JSON.parse(response.body), product: APPS_CDN_PRODUCT, version: version)
 end
 
 def release_artifacts(extension:)
