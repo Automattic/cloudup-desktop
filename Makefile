@@ -1,4 +1,4 @@
-.PHONY: help install build dev stage prod start test lint fix mutation mutation-incremental dist dist\:mac hooks
+.PHONY: help install build dev stage prod start test test-fastlane lint fix mutation mutation-incremental dist dist\:mac hooks
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_\\:-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/\\//' | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-24s\033[0m %s\n", $$1, $$2}'
@@ -25,6 +25,9 @@ start: install ## Run without rebuilding
 
 test: install ## Run Jest tests
 	npm test
+
+test-fastlane: ## Run the fastlane helper tests
+	for test_file in fastlane/test/*_test.rb; do ruby "$$test_file" || exit 1; done
 
 lint: install ## Lint
 	npm run lint
