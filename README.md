@@ -1,5 +1,8 @@
 # Cloudup Desktop App
 
+> [!IMPORTANT]
+> **This is a public repository.** Everything in it is visible to anyone: code, comments, issues, pull requests, commit messages and the full git history. Don't commit or post secrets or sensitive information, and keep references to internal resources to a minimum. See [AGENTS.md](AGENTS.md) for the guidelines.
+
 A native macOS menu bar app that wraps the Cloudup web app with native OS integrations. The webview IS the app — native code only handles OS integration while auth and uploads flow through the web app.
 
 ## Features
