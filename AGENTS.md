@@ -4,7 +4,7 @@
 
 Cloudup Desktop is an Electron menu-bar app that wraps the Cloudup web app (cloudup.com) in a webview. Native code handles OS integration only (tray, screenshot detection, drag-and-drop, upload streaming to S3); auth and upload orchestration live in the web app. See README.md for architecture.
 
-This repo was extracted from the internal Cloudup monorepo, `cloudup-mono` (`apps/desktop`, August 2026). The backend services it talks to still live there.
+This repo was extracted from the private Cloudup server repo in August 2026. The backend services it talks to still live there.
 
 ## Public repository
 
@@ -20,6 +20,7 @@ This repo is **public**. Anything written to it or about it is world-readable, a
 **Don't reference internal resources by accident.**
 - Avoid mentioning internal docs, private repositories, paths in private repositories, issue or ticket numbers, private PR numbers, chat channels, internal hostnames and internal tools. Use plain words instead (for example, "the web app") and link only to public resources.
 - Existing plain-text mentions of internal resources were added on purpose. Don't copy the pattern into new text.
+- Call the private server repository "the Cloudup server repo". Don't use its internal name.
 - Include an internal reference only if the user has explicitly asked for it knowing the repo is public. If a request seems to call for one, say so and confirm before adding it. When unsure, leave it out and ask.
 
 ## Conventions
@@ -32,7 +33,7 @@ This repo is **public**. Anything written to it or about it is world-readable, a
 
 - `make help` lists all targets; npm scripts in `package.json` are the source of truth
 - Node version: `.nvmrc` (Node 25+ breaks electron-builder)
-- Local development against `cloudup.test` requires the cloudup-mono dev stack running
+- Local development against `cloudup.test` requires the Cloudup server repo's dev stack running
 - When adding or changing tests, run mutation testing (`make mutation-incremental`) — see `.agents/skills/desktop-mutation/SKILL.md` and `docs/desktop-mutation-workflow.md`
 
 ## CI and releases
