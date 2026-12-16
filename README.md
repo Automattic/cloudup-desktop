@@ -174,7 +174,7 @@ Upload logic (stream creation, presigned URLs, progress UI) stays in the web app
 The desktop app requires the web app to expose its uploader globally:
 
 ```typescript
-// cloudup-php/www.cloudup/src/frontend/dashboard-app/state.ts
+// in the web app's dashboard code
 (window as any).__cloudup_uploader__ = uploader;
 ```
 
