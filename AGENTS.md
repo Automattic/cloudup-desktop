@@ -6,6 +6,22 @@ Cloudup Desktop is an Electron menu-bar app that wraps the Cloudup web app (clou
 
 This repo was extracted from the internal Cloudup monorepo, `cloudup-mono` (`apps/desktop`, August 2026). The backend services it talks to still live there.
 
+## Public repository
+
+This repo is **public**. Anything written to it or about it is world-readable, and stays in git history even if deleted or force-pushed later. That covers code, comments, tests and fixtures, commit messages, branch names, PR titles, descriptions and comments, and issues.
+
+**Remind the user that the repo is public** whenever a task involves committing, pushing, or writing a PR, issue or comment, and whenever they ask for something that touches the points below. Check your own output against them before you commit or post it.
+
+**No secrets or sensitive data.**
+- Never include credentials, tokens, API keys, passwords, private keys, signing material or `.env` contents. Secrets stay in CI agent environment variables (see CI and releases below).
+- Don't include personal or customer data, real production responses or logs, or internal infrastructure details beyond what the code needs.
+- Describe security work in general terms, such as "hardening". Don't describe specific weaknesses, audits or findings, or point to issues that discuss them.
+
+**Don't reference internal resources by accident.**
+- Avoid mentioning internal docs, private repositories, paths in private repositories, issue or ticket numbers, private PR numbers, chat channels, internal hostnames and internal tools. Use plain words instead (for example, "the web app") and link only to public resources.
+- Existing plain-text mentions of internal resources were added on purpose. Don't copy the pattern into new text.
+- Include an internal reference only if the user has explicitly asked for it knowing the repo is public. If a request seems to call for one, say so and confirm before adding it. When unsure, leave it out and ask.
+
 ## Conventions
 
 - Commits: imperative mood, category prefix (`Fix:`, `Add:`, `Refactor:`, `Docs:`, `Housekeeping:`), subject under 72 chars
