@@ -46,13 +46,11 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 
-# NOTE: publishing is explicitly disabled. The production distribution backend
-# (Apps CDN / Releases v2 vs. a public releases repo) is not yet decided; CI
-# builds with `--publish never`. `publish: null` also stops electron-builder
-# inferring GitHub Releases on this public repo and baking that into the app as
-# its update feed (app-update.yml). Do not add a publish target until that
-# decision is made and the update feed is tested end-to-end; then enable
-# AUTO_UPDATE_ENABLED in src/shared/config.ts.
+# NOTE: electron-builder never publishes. Release builds go to the Apps CDN
+# from fastlane release lanes (see AGENTS.md), and the app polls its own update
+# endpoint (UPDATE_FEED_URL in src/shared/config.ts). `publish: null` also stops
+# electron-builder inferring GitHub Releases on this public repo. Do not add a
+# publish target.
 publish: null
 
 # Notarizes and staples the .app between signing and DMG/ZIP creation (CI only).

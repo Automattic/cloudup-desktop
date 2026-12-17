@@ -4,6 +4,13 @@ export const app = {
   setLoginItemSettings: jest.fn(),
   getLoginItemSettings: jest.fn(() => ({ openAtLogin: false })),
   showAboutPanel: jest.fn(),
+  getVersion: jest.fn(() => '1.0.0'),
+};
+export const autoUpdater = {
+  on: jest.fn(),
+  off: jest.fn(),
+  setFeedURL: jest.fn(),
+  checkForUpdates: jest.fn(),
 };
 export const BrowserWindow = jest.fn();
 export const clipboard = { writeText: jest.fn() };
