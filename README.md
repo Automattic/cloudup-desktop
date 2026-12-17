@@ -18,7 +18,7 @@ A native macOS menu bar app that wraps the Cloudup web app with native OS integr
 - **Auto-updater** checks for new versions on startup and every 4 hours (production only). Currently turned off (`AUTO_UPDATE_ENABLED`) until a distribution channel is decided
 - **Preferences** via right-click tray menu: "Open at Login" and "Auto-Stream Screenshots" toggles
 
-This app was originally developed in the internal Cloudup monorepo, `cloudup-mono`, and extracted to this standalone repository in August 2026.
+This app was originally developed in the private Cloudup server repo and extracted to this standalone repository in August 2026.
 
 ## Prerequisites
 
@@ -33,7 +33,7 @@ npm install
 npm run prod    # build and run against production (cloudup.com)
 ```
 
-For local development against `cloudup.test`, the internal `cloudup-mono` dev stack must be running (`make up && make cloudup-js:build` there), then `npm run dev` here.
+For local development against `cloudup.test`, the dev stack from the private Cloudup server repo must be running (`make up && make cloudup-js:build` there), then `npm run dev` here.
 
 ## Development
 
@@ -88,7 +88,7 @@ These wrap the npm scripts (each runs `npm install` first if the lockfile change
 | Target | Description |
 |--------|-------------|
 | `make build` | Compile TypeScript |
-| `make dev` | Run against cloudup.test (requires the cloudup-mono dev stack) |
+| `make dev` | Run against cloudup.test (requires the Cloudup server repo's dev stack) |
 | `make stage` | Run against staging |
 | `make prod` | Run against production |
 | `make start` | Run without rebuilding |
@@ -174,7 +174,7 @@ Upload logic (stream creation, presigned URLs, progress UI) stays in the web app
 The desktop app requires the web app to expose its uploader globally:
 
 ```typescript
-// cloudup-php/www.cloudup/src/frontend/dashboard-app/state.ts
+// in the web app's dashboard code
 (window as any).__cloudup_uploader__ = uploader;
 ```
 
@@ -193,7 +193,7 @@ Packaged artifacts (DMG + ZIP) are output to `release/`.
 ## Troubleshooting
 
 ### "Web app uploader not available"
-The web app hasn't exposed its uploader. Rebuild the web app (in the cloudup-mono checkout):
+The web app hasn't exposed its uploader. Rebuild the web app (in your Cloudup server repo checkout):
 ```bash
 make cloudup-js:build
 ```

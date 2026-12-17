@@ -11,7 +11,7 @@ install: ## Install dependencies (if lockfile changed)
 build: install ## Compile TypeScript
 	npm run build
 
-dev: install ## Build and run against cloudup.test (requires the cloudup-mono dev stack)
+dev: install ## Build and run against cloudup.test (requires the Cloudup server repo's dev stack)
 	npm run dev
 
 stage: install ## Build and run against staging
