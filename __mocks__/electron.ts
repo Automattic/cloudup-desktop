@@ -8,6 +8,7 @@ export const app = {
 };
 export const autoUpdater = {
   on: jest.fn(),
+  off: jest.fn(),
   setFeedURL: jest.fn(),
   checkForUpdates: jest.fn(),
 };

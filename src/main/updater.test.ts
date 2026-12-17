@@ -13,6 +13,7 @@ import { buildUpdateFeedUrl, initAutoUpdater, stopAutoUpdater } from './updater'
 
 const mockApp = app as unknown as { isPackaged: boolean; getVersion: jest.Mock };
 const realPlatform = process.platform;
+const FOUR_HOURS = 4 * 60 * 60 * 1000;
 
 function setPlatform(platform: string): void {
 	Object.defineProperty(process, 'platform', { value: platform });
@@ -68,17 +69,67 @@ describe('initAutoUpdater', () => {
 			url: `https://updates.example.com/cloudup/updates?platform=darwin&arch=${process.arch}&version=1.2.3`,
 		});
 		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
-		expect(jest.getTimerCount()).toBe(1);
+		expect(jest.getTimerCount()).toBe(0);
 	});
 
-	it('checks again every 4 hours', () => {
+	it('checks again 4 hours after a check finds no update', () => {
 		initAutoUpdater();
+		handlerFor('update-not-available')();
 
-		jest.advanceTimersByTime(4 * 60 * 60 * 1000 - 1);
+		jest.advanceTimersByTime(FOUR_HOURS - 1);
 		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
 
 		jest.advanceTimersByTime(1);
 		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('keeps a single check queued', () => {
+		initAutoUpdater();
+		handlerFor('update-not-available')();
+		handlerFor('update-not-available')();
+
+		expect(jest.getTimerCount()).toBe(1);
+		jest.advanceTimersByTime(FOUR_HOURS);
+		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([-1001, -1003, -1004, -1005, -1009])('checks again 4 hours after network error %i', (code) => {
+		initAutoUpdater();
+		handlerFor('error')(Object.assign(new Error('offline'), { code }));
+
+		jest.advanceTimersByTime(FOUR_HOURS);
+		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		['a non-network error', Object.assign(new Error('bad signature'), { code: -1 })],
+		['an error without a code', new Error('feed returned 500')],
+		['an error with a non-numeric code', Object.assign(new Error('odd'), { code: '-1009' })],
+	])('stops checking after %s', (_label, err) => {
+		initAutoUpdater();
+		handlerFor('error')(err);
+
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('stops checking once an update is downloaded', () => {
+		initAutoUpdater();
+		handlerFor('update-downloaded')({}, 'notes', '1.3.0');
+
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('starts only once', () => {
+		initAutoUpdater();
+		const handlerCount = (autoUpdater.on as jest.Mock).mock.calls.length;
+
+		initAutoUpdater();
+
+		expect(log.warn).toHaveBeenCalledWith('Auto-updater already started');
+		expect(autoUpdater.on).toHaveBeenCalledTimes(handlerCount);
+		expect(autoUpdater.setFeedURL).toHaveBeenCalledTimes(1);
+		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([
@@ -152,45 +203,49 @@ describe('initAutoUpdater', () => {
 });
 
 describe('stopAutoUpdater', () => {
-	let clearIntervalSpy: jest.SpyInstance;
-
 	beforeEach(() => {
 		jest.useFakeTimers();
 		resetEnvironment();
-		clearIntervalSpy = jest.spyOn(global, 'clearInterval');
 	});
 
 	afterEach(() => {
-		// Leave interval state clean for the next test regardless of outcome.
 		stopAutoUpdater();
 		jest.useRealTimers();
-		clearIntervalSpy.mockRestore();
 		setPlatform(realPlatform);
 	});
 
-	it('clears the periodic update-check interval started by initAutoUpdater', () => {
+	it('cancels the queued check', () => {
 		initAutoUpdater();
-		expect(jest.getTimerCount()).toBeGreaterThan(0);
+		handlerFor('update-not-available')();
 
 		stopAutoUpdater();
 
-		expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
 		expect(jest.getTimerCount()).toBe(0);
 	});
 
-	it('does not call clearInterval when there is no active interval (never started)', () => {
+	it('removes the event handlers it registered', () => {
+		initAutoUpdater();
+		const registered = (autoUpdater.on as jest.Mock).mock.calls;
+
 		stopAutoUpdater();
 
-		expect(clearIntervalSpy).not.toHaveBeenCalled();
+		expect((autoUpdater.off as jest.Mock).mock.calls).toEqual(registered);
 	});
 
-	it('is a no-op the second time it is called (already stopped)', () => {
+	it('lets the updater start again', () => {
 		initAutoUpdater();
 		stopAutoUpdater();
-		clearIntervalSpy.mockClear();
 
+		initAutoUpdater();
+
+		expect(log.warn).not.toHaveBeenCalled();
+		expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+	});
+
+	it('does nothing when the updater was never started', () => {
 		stopAutoUpdater();
 
-		expect(clearIntervalSpy).not.toHaveBeenCalled();
+		expect(autoUpdater.off).not.toHaveBeenCalled();
+		expect(jest.getTimerCount()).toBe(0);
 	});
 });
