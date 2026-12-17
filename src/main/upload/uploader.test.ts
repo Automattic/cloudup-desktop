@@ -336,3 +336,104 @@ describe('openStreamInBrowser', () => {
 		});
 	});
 });
+
+describe('Uploader upload plan host check', () => {
+	let tmpDir: string;
+	let filePath: string;
+	let executeJavaScript: jest.Mock;
+	let streamFileToS3: jest.SpyInstance;
+	let uploader: Uploader;
+
+	function planWith(s3Url: string) {
+		return {
+			success: true,
+			plan: {
+				streamId: 'sAbC123',
+				items: [{ index: 0, id: 'iXyZ', filename: 'a.png', size: 3, mime: 'image/png', s3_url: s3Url }],
+			},
+		};
+	}
+
+	function doUploadMultiple(paths: string[]): Promise<unknown> {
+		return (uploader as unknown as { doUploadMultiple: (p: string[]) => Promise<unknown> }).doUploadMultiple(paths);
+	}
+
+	beforeEach(() => {
+		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudup-uploader-test-'));
+		filePath = path.join(tmpDir, 'a.png');
+		fs.writeFileSync(filePath, 'png');
+
+		executeJavaScript = jest.fn();
+		const win = {
+			isDestroyed: jest.fn(() => false),
+			webContents: { getURL: jest.fn(() => 'https://cloudup.test/'), executeJavaScript },
+		} as unknown as BrowserWindow;
+		const tokenExtractor = { getToken: jest.fn().mockResolvedValue('token') } as unknown as TokenExtractor;
+		uploader = new Uploader(tokenExtractor, win, jest.fn());
+		streamFileToS3 = jest
+			.spyOn(Uploader.prototype as unknown as { streamFileToS3: () => Promise<void> }, 'streamFileToS3')
+			.mockResolvedValue(undefined);
+	});
+
+	afterEach(() => {
+		jest.restoreAllMocks();
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	});
+
+	function answerPageWith(planResult: unknown) {
+		executeJavaScript.mockImplementation(async (script: string) => {
+			if (script.includes('createUploadPlan')) return planResult;
+			if (script.includes('getUploadLimit')) return 1_000_000;
+			if (script.includes('getItemLimitInfo')) return null;
+			if (script.includes('markItemComplete')) return { success: true };
+			return true; // readiness poll, progress, refreshUser
+		});
+	}
+
+	it('streams to an allowlisted upload host', async () => {
+		const s3Url = 'https://cldup.minio.test:9000/a.png?X-Amz-Signature=abc';
+		answerPageWith(planWith(s3Url));
+
+		await expect(doUploadMultiple([filePath])).resolves.toEqual({ streamId: 'sAbC123', uploadedCount: 1 });
+		expect(streamFileToS3).toHaveBeenCalledWith(filePath, s3Url, expect.any(Function));
+	});
+
+	it.each([
+		['another host', 'https://other.example/a.png'],
+		['a host that only starts like an upload host', 'https://cldup.minio.test.other.example/a.png'],
+		['plain http', 'http://cldup.minio.test:9000/a.png'],
+	])('rejects the whole plan and uploads nothing when s3_url is %s', async (_label, s3Url) => {
+		answerPageWith(planWith(s3Url));
+
+		await expect(doUploadMultiple([filePath])).rejects.toMatchObject({ code: 'UPLOAD_PLAN_INVALID' });
+		expect(streamFileToS3).not.toHaveBeenCalled();
+	});
+
+	it('rejects a non-string s3_url', async () => {
+		const result = planWith('');
+		(result.plan.items[0] as { s3_url: unknown }).s3_url = { toString: () => 'https://cldup.minio.test/a' };
+		answerPageWith(result);
+
+		await expect(doUploadMultiple([filePath])).rejects.toMatchObject({ code: 'UPLOAD_PLAN_INVALID' });
+		expect(streamFileToS3).not.toHaveBeenCalled();
+	});
+
+	it('does not ask the page for a plan when the window has left the web app', async () => {
+		answerPageWith(planWith('https://cldup.minio.test:9000/a.png'));
+		(uploader as unknown as { win: { webContents: { getURL: jest.Mock } } }).win.webContents.getURL.mockReturnValue(
+			'https://example.com/'
+		);
+
+		jest.useFakeTimers();
+		try {
+			// The readiness poll keeps retrying for 10s before giving up.
+			const result = expect(doUploadMultiple([filePath])).rejects.toMatchObject({ code: 'WEBVIEW_NOT_READY' });
+			await jest.advanceTimersByTimeAsync(11_000);
+			await result;
+		} finally {
+			jest.useRealTimers();
+		}
+		expect(executeJavaScript).not.toHaveBeenCalled();
+		expect(streamFileToS3).not.toHaveBeenCalled();
+	});
+});

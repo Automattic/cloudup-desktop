@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron';
 import log from 'electron-log';
 import { isAppReadyForAuth } from '../offline-state';
+import { executeInApp } from '../app-script';
 
 /** Seconds of clock skew to allow when checking JWT exp (e.g. 30s). */
 const JWT_EXP_CLOCK_SKEW_SEC = 30;
@@ -62,7 +63,7 @@ export class TokenExtractor {
 		try {
 			// The api object stores the token internally after initialization
 			// Try accessing it through various possible paths
-			const token = await this.win.webContents.executeJavaScript(`
+			const token = await executeInApp(this.win, `
         (function() {
           // Try direct window.cldup_api_config (unlikely to exist)
           if (window.cldup_api_config?.accessToken) {
@@ -120,10 +121,9 @@ export class TokenExtractor {
 	private async fetchTokenFromRefreshEndpoint(): Promise<string | null> {
 		if (this.win.isDestroyed()) return null;
 		return new Promise((resolve) => {
-			// Use executeJavaScript to make the request with cookies
-			this.win.webContents
-				.executeJavaScript(
-					`
+			// Run the request in the page so it carries the session cookies
+			executeInApp(this.win,
+				`
         fetch('/refresh-token', {
           method: 'GET',
           headers: { 'Accept': 'application/json' },
@@ -133,7 +133,7 @@ export class TokenExtractor {
         .then(data => data.access_token || null)
         .catch(() => null)
       `
-				)
+			)
 				.then((token: string | null) => {
 					resolve(token);
 				})

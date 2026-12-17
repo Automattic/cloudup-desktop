@@ -8,8 +8,9 @@ import { URL } from 'url';
 import log from 'electron-log';
 import { TokenExtractor } from '../auth/token-extractor';
 import { TokenStore } from '../auth/token-store';
-import { CONFIG, isTrustedDomain } from '../../shared/config';
+import { CONFIG, isAllowedUploadUrl, isTrustedDomain } from '../../shared/config';
 import { setShowingOfflinePage } from '../offline-state';
+import { executeInApp } from '../app-script';
 
 export function isNetworkUnreachableError(err: Error): boolean {
 	// Stryker disable StringLiteral (fallback '' is equivalent to mutant for all inputs)
@@ -534,7 +535,7 @@ export class Uploader {
 	 */
 	private async getUploadLimit(): Promise<number> {
 		try {
-			const limit = await this.win.webContents.executeJavaScript(`
+			const limit = await executeInApp(this.win, `
 				(function() {
 					if (window.__cloudup_uploader__?.getUploadLimit) {
 						return window.__cloudup_uploader__.getUploadLimit();
@@ -558,7 +559,7 @@ export class Uploader {
 	 */
 	private async getItemLimitInfo(): Promise<{ current: number; max: number } | null> {
 		try {
-			const info = await this.win.webContents.executeJavaScript(`
+			const info = await executeInApp(this.win, `
 				(function() {
 					if (window.__cloudup_uploader__?.getItemLimitInfo) {
 						return window.__cloudup_uploader__.getItemLimitInfo();
@@ -598,7 +599,7 @@ export class Uploader {
 				};
 			}
 			try {
-				const ready = await this.win.webContents.executeJavaScript(
+				const ready = await executeInApp(this.win,
 					'!!window.__cloudup_uploader__'
 				);
 				if (ready) return;
@@ -708,7 +709,7 @@ export class Uploader {
 		if (!this.isWindowAlive()) return;
 
 		try {
-			const result = await this.win.webContents.executeJavaScript(`
+			const result = await executeInApp(this.win, `
         (async function() {
           try {
             if (!window.__cloudup_uploader__) {
@@ -779,6 +780,23 @@ export class Uploader {
 			};
 		}
 
+		// Upload only to the configured storage hosts over HTTPS. If any URL in the
+		// plan is outside them, reject the whole plan before uploading anything.
+		const badUploadUrls = plan.items.filter(
+			(item) => !!item.s3_url && !(typeof item.s3_url === 'string' && isAllowedUploadUrl(item.s3_url))
+		);
+		if (badUploadUrls.length > 0) {
+			// Stryker disable next-line StringLiteral,ObjectLiteral: log-only, no behavior to assert.
+			log.error('Upload plan URL is not on a configured upload host', {
+				// Stryker disable next-line ArrowFunction,MethodExpression: log-only, no behavior to assert.
+				urls: badUploadUrls.map((item) => String(item.s3_url).substring(0, 100)),
+			});
+			throw {
+				message: 'Upload plan invalid. Please try again.',
+				code: 'UPLOAD_PLAN_INVALID',
+			};
+		}
+
 		// Only upload items that have an S3 URL; surface errors for failed plan entries
 		const itemsToUpload = plan.items.filter(
 			(item): item is typeof item & { id: string; s3_url: string } =>
@@ -827,8 +845,7 @@ export class Uploader {
 
 					if (!this.isWindowAlive()) return;
 					const itemIdEscaped = JSON.stringify(item.id);
-					this.win.webContents
-						.executeJavaScript(`
+					executeInApp(this.win, `
               (async function() {
                 if (!window.__cloudup_uploader__ || typeof window.__cloudup_uploader__.updateItemProgress !== 'function') return;
                 await window.__cloudup_uploader__.updateItemProgress(${itemIdEscaped}, ${Math.min(100, percent)});
@@ -841,7 +858,7 @@ export class Uploader {
 
 				// Step 3: Mark item as complete via frontend helper
 				if (!this.isWindowAlive()) return;
-				const completeResult = await this.win.webContents.executeJavaScript(`
+				const completeResult = await executeInApp(this.win, `
           (async function() {
             try {
               if (!window.__cloudup_uploader__) {
@@ -897,8 +914,7 @@ export class Uploader {
 
 		// Refresh user data so item counts and ItemLimitBanner stay current
 		if (this.isWindowAlive()) {
-			this.win.webContents
-				.executeJavaScript(`
+			executeInApp(this.win, `
 					(async function() {
 						if (window.__cloudup_uploader__?.refreshUser) {
 							await window.__cloudup_uploader__.refreshUser();
