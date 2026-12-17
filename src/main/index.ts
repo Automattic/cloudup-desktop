@@ -159,7 +159,9 @@ if (!gotTheLock) {
 			version: '', // Hide build number
 		});
 
-		// Hide dock icon on macOS (menu bar app)
+		// Hide dock icon on macOS (menu bar app). Packaged builds already start
+		// as an accessory app via LSUIElement (electron-builder.yml); this covers
+		// unpackaged dev runs, which don't use the packaged Info.plist.
 		if (process.platform === 'darwin' && app.dock) {
 			app.dock.hide();
 		}
